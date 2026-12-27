@@ -1,7 +1,16 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarPlus, Check, CheckCircle2, Search, X, XCircle } from 'lucide-react';
+import {
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  FilePlus2,
+  FileText,
+  Search,
+  X,
+  XCircle,
+} from 'lucide-react';
 import {
   formatDueCountdown,
   formatFullDate,
@@ -10,6 +19,7 @@ import {
   formatShortDate,
   formatTimeStamp,
 } from '@/lib/domain/format';
+import { getInvoiceLineItems, getInvoiceNumber } from '@/lib/domain/invoices';
 import { enrichPaymentSubmissions } from '@/lib/domain/portal-metrics';
 import type { InvoiceStatus, PaymentSubmissionStatus } from '@/lib/domain/types';
 import { useDwellio } from '@/lib/store/dwellio-provider';
@@ -54,6 +64,7 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
 
   const [tab, setTab] = useState<LedgerTab>('invoices');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [periodFilter, setPeriodFilter] = useState<string>('active');
   const [invoiceQuery, setInvoiceQuery] = useState('');
   const [verificationFilter, setVerificationFilter] =
     useState<VerificationFilter>('all');
@@ -93,37 +104,71 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
     return map;
   }, [metrics.unpaidInvoices]);
 
+  const availableBillingMonths = useMemo(() => {
+    const months = new Set<string>();
+    for (const item of metrics.allInvoices) {
+      months.add(item.invoice.billingMonth);
+    }
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }, [metrics.allInvoices]);
+
+  const isSearchingHistory =
+    periodFilter === 'active' && invoiceQuery.trim().length > 0;
+
   const filteredInvoices = useMemo(() => {
-    const activeSet = metrics.allInvoices.filter(
-      (i) =>
-        i.invoice.billingMonth === metrics.currentBillingMonth ||
-        i.invoice.billingMonth === '2027-01' ||
-        i.remaining > 0
-    );
+    const q = invoiceQuery.trim().toLowerCase();
+    let baseSet = metrics.allInvoices;
+
+    if (periodFilter === 'active' && !q) {
+      baseSet = metrics.allInvoices.filter(
+        (i) =>
+          i.invoice.billingMonth === metrics.currentBillingMonth ||
+          i.invoice.billingMonth === '2027-01' ||
+          i.remaining > 0
+      );
+    } else if (periodFilter !== 'active' && periodFilter !== 'all_history') {
+      baseSet = metrics.allInvoices.filter(
+        (i) => i.invoice.billingMonth === periodFilter
+      );
+    }
+
     const byStatus =
       statusFilter === 'all'
-        ? activeSet
-        : activeSet.filter((i) => i.status === statusFilter);
-    const q = invoiceQuery.trim().toLowerCase();
+        ? baseSet
+        : baseSet.filter((i) => i.status === statusFilter);
     if (!q) return byStatus;
-    return byStatus.filter(
-      (i) =>
+    return byStatus.filter((i) => {
+      const invNum = getInvoiceNumber(i.invoice, i.unit.code).toLowerCase();
+      return (
         i.tenant.fullName.toLowerCase().includes(q) ||
         i.unit.code.toLowerCase().includes(q) ||
         i.property.name.toLowerCase().includes(q) ||
-        i.property.shortName.toLowerCase().includes(q)
-    );
-  }, [metrics.allInvoices, metrics.currentBillingMonth, statusFilter, invoiceQuery]);
+        i.property.shortName.toLowerCase().includes(q) ||
+        invNum.includes(q)
+      );
+    });
+  }, [
+    metrics.allInvoices,
+    metrics.currentBillingMonth,
+    periodFilter,
+    statusFilter,
+    invoiceQuery,
+  ]);
 
-  const latestTxByInvoiceId = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of metrics.recentTransactions) {
-      if (!map.has(item.transaction.invoiceId)) {
-        map.set(item.transaction.invoiceId, item.transaction.id);
-      }
+  const invoicesCardTitle = useMemo(() => {
+    if (periodFilter === 'all_history' || isSearchingHistory) {
+      return 'Billing history (all cycles)';
     }
-    return map;
-  }, [metrics.recentTransactions]);
+    if (periodFilter !== 'active') {
+      return `Invoices · ${formatMonthLabel(periodFilter)}`;
+    }
+    return 'Rent & utility invoices (Dec 2026 & upcoming)';
+  }, [periodFilter, isSearchingHistory]);
+
+  const filteredUnpaidTotal = useMemo(
+    () => filteredInvoices.reduce((sum, i) => sum + i.remaining, 0),
+    [filteredInvoices]
+  );
 
   const submissions = useMemo(
     () => enrichPaymentSubmissions(state, scope),
@@ -253,6 +298,17 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
             />
           )}
 
+          {tab === 'invoices' && (
+            <button
+              type="button"
+              onClick={() => openSheet({ type: 'create-invoice' })}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--tint-blue)] px-3 text-[13px] font-medium text-white hover:bg-[var(--tint-blue-hover)] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FilePlus2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>New Invoice</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => openSheet({ type: 'generate-bills' })}
@@ -286,50 +342,85 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
       {tab === 'invoices' ? (
         <Card>
           <CardHeader
-            title="Rent invoices (Dec 2026 & upcoming)"
-            subtitle={`${filteredInvoices.length} ${filteredInvoices.length === 1 ? 'invoice' : 'invoices'} · ${formatPHP(metrics.uncollectedTotal)} active uncollected balance`}
+            title={invoicesCardTitle}
+            subtitle={`${filteredInvoices.length} ${filteredInvoices.length === 1 ? 'invoice' : 'invoices'} · ${formatPHP(
+              periodFilter === 'active' && !isSearchingHistory
+                ? metrics.uncollectedTotal
+                : filteredUnpaidTotal
+            )} ${periodFilter === 'active' && !isSearchingHistory ? 'active uncollected balance' : 'remaining in view'} · Click any row to open Statement of Account`}
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-row)] px-5 py-3">
-            <div className="relative w-full max-w-md flex-1 min-w-[220px]">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
-                strokeWidth={2}
-              />
-              <input
-                type="text"
-                role="searchbox"
-                value={invoiceQuery}
-                onChange={(e) => setInvoiceQuery(e.target.value)}
-                placeholder="Filter invoices by tenant, unit, or building..."
-                aria-label="Filter invoices by tenant"
-                className="h-10 w-full rounded-[10px] border border-[var(--border-control)] bg-[var(--bg-surface-secondary)] pl-10 pr-10 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] transition-colors hover:border-[var(--text-tertiary)] focus:border-[var(--tint-blue)] focus:bg-[var(--bg-surface)]"
-              />
-              {invoiceQuery.length > 0 && (
+            <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-[240px]">
+              <div className="relative w-full max-w-md flex-1 min-w-[220px]">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+                  strokeWidth={2}
+                />
+                <input
+                  type="text"
+                  role="searchbox"
+                  value={invoiceQuery}
+                  onChange={(e) => setInvoiceQuery(e.target.value)}
+                  placeholder="Search tenant, unit, building, or invoice #..."
+                  aria-label="Filter invoices by tenant or invoice number"
+                  className="h-10 w-full rounded-[10px] border border-[var(--border-control)] bg-[var(--bg-surface-secondary)] pl-10 pr-10 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] transition-colors hover:border-[var(--text-tertiary)] focus:border-[var(--tint-blue)] focus:bg-[var(--bg-surface)]"
+                />
+                {invoiceQuery.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceQuery('')}
+                    aria-label="Clear invoice search"
+                    className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                )}
+              </div>
+
+              <select
+                aria-label="Filter invoices by billing period"
+                value={periodFilter}
+                onChange={(e) => setPeriodFilter(e.target.value)}
+                className="num h-10 rounded-[10px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:border-[var(--text-tertiary)] transition-colors cursor-pointer"
+              >
+                <option value="active">Current &amp; upcoming</option>
+                <option value="all_history">
+                  All history ({metrics.allInvoices.length} bills)
+                </option>
+                {availableBillingMonths.map((month) => (
+                  <option key={month} value={month}>
+                    {formatMonthLabel(month)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {isSearchingHistory && (
+                <span className="text-[13px] text-[var(--text-secondary)]">
+                  Showing all billing months
+                </span>
+              )}
+              {(invoiceQuery.trim().length > 0 || periodFilter !== 'active') && (
                 <button
                   type="button"
-                  onClick={() => setInvoiceQuery('')}
-                  aria-label="Clear invoice search"
-                  className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  onClick={() => {
+                    setInvoiceQuery('');
+                    setPeriodFilter('active');
+                    setStatusFilter('all');
+                  }}
+                  className="text-[13px] font-medium text-[var(--tint-blue-text)] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                  Reset filters
                 </button>
               )}
             </div>
-            {invoiceQuery.trim().length > 0 && (
-              <button
-                type="button"
-                onClick={() => setInvoiceQuery('')}
-                className="text-[13px] font-medium text-[var(--tint-blue-text)] hover:underline cursor-pointer"
-              >
-                Show all tenants
-              </button>
-            )}
           </div>
           <div className="overflow-x-auto border-t border-[var(--border-row)]">
             {filteredInvoices.length === 0 ? (
               <div className="p-5">
-                <EmptyState message="No invoices match this status filter." />
+                <EmptyState message="No invoices match this period or status filter." />
               </div>
             ) : (
               <table className="w-full border-collapse text-left text-[13px]">
@@ -338,7 +429,7 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
                     <th scope="col" className="py-2.5 pl-5 pr-3">Tenant &amp; unit</th>
                     <th scope="col" className="py-2.5 px-3">Billing cycle</th>
                     <th scope="col" className="py-2.5 px-3">Due date</th>
-                    <th scope="col" className="py-2.5 px-3 text-right">Due</th>
+                    <th scope="col" className="py-2.5 px-3 text-right">Billed</th>
                     <th scope="col" className="py-2.5 px-3 text-right">Balance</th>
                     <th scope="col" className="py-2.5 px-3 text-right">Status</th>
                     <th scope="col" className="py-2.5 pl-3 pr-5 text-right">Action</th>
@@ -347,14 +438,32 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
                 <tbody className="divide-y divide-[var(--border-row)]">
                   {filteredInvoices.map((item) => {
                     const statusMeta = INVOICE_STATUS_META[item.status];
-                    const receiptTxId = latestTxByInvoiceId.get(item.invoice.id);
                     const tenantUnpaid = unpaidByTenantId.get(item.tenant.id);
                     const hasMultipleUnpaid =
                       tenantUnpaid !== undefined && tenantUnpaid.count >= 2;
+                    const lineItems = getInvoiceLineItems(item.invoice);
+                    const invoiceNo = getInvoiceNumber(item.invoice, item.unit.code);
+
                     return (
                       <tr
                         key={item.invoice.id}
-                        className="hover:bg-[var(--bg-surface-secondary)] transition-colors"
+                        tabIndex={0}
+                        onClick={() =>
+                          openSheet({
+                            type: 'invoice-soa',
+                            invoiceId: item.invoice.id,
+                          })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openSheet({
+                              type: 'invoice-soa',
+                              invoiceId: item.invoice.id,
+                            });
+                          }
+                        }}
+                        className="hover:bg-[var(--bg-surface-secondary)] cursor-pointer transition-colors"
                       >
                         <td className="py-3 pl-5 pr-3">
                           <div className="flex flex-wrap items-center gap-2">
@@ -364,8 +473,11 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
                             {hasMultipleUnpaid && (
                               <button
                                 type="button"
-                                onClick={() => setInvoiceQuery(item.tenant.fullName)}
-                                title={`Filter all bills for ${item.tenant.fullName} (${formatPHP(tenantUnpaid.total)} unpaid)`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setInvoiceQuery(item.tenant.fullName);
+                                }}
+                                title={`Filter full billing history for ${item.tenant.fullName} (${formatPHP(tenantUnpaid.total)} unpaid)`}
                                 className={`num inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium cursor-pointer transition-opacity hover:opacity-80 ${
                                   tenantUnpaid.overdueCount > 0
                                     ? 'bg-[var(--status-red-bg)] text-[var(--status-red-text)]'
@@ -380,8 +492,13 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
                             {item.property.shortName} · Unit {item.unit.code}
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-[var(--text-secondary)]">
-                          {formatMonthLabel(item.invoice.billingMonth)}
+                        <td className="py-3 px-3">
+                          <div className="text-[var(--text-primary)]">
+                            {formatMonthLabel(item.invoice.billingMonth)}
+                          </div>
+                          <div className="num text-[13px] text-[var(--text-secondary)]">
+                            {invoiceNo}
+                          </div>
                         </td>
                         <td className="num py-3 px-3 text-[var(--text-secondary)]">
                           <div>{formatShortDate(item.invoice.dueDate)}</div>
@@ -391,8 +508,15 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
                             </div>
                           )}
                         </td>
-                        <td className="num py-3 px-3 text-right text-[var(--text-secondary)]">
-                          {formatPHP(item.invoice.amountDue)}
+                        <td className="num py-3 px-3 text-right">
+                          <div className="text-[var(--text-secondary)]">
+                            {formatPHP(item.invoice.amountDue)}
+                          </div>
+                          {lineItems.length > 1 && (
+                            <div className="text-[13px] text-[var(--tint-blue-text)]">
+                              {lineItems.length} items
+                            </div>
+                          )}
                         </td>
                         <td className="num py-3 px-3 text-right font-semibold text-[var(--text-primary)]">
                           {formatPHP(item.remaining)}
@@ -405,35 +529,54 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
                           />
                         </td>
                         <td className="py-3 pl-3 pr-5 text-right">
-                          {item.remaining > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openSheet({
-                                  type: 'record-payment',
-                                  invoiceId: item.invoice.id,
-                                })
-                              }
-                              className="h-8 rounded-[7px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--tint-blue-soft)] transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              Record payment
-                            </button>
-                          ) : receiptTxId ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openSheet({
-                                  type: 'transaction-receipt',
-                                  transactionId: receiptTxId,
-                                })
-                              }
-                              className="h-8 rounded-[7px] px-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              View receipt
-                            </button>
-                          ) : (
-                            <span className="text-[13px] text-[var(--text-tertiary)]">—</span>
-                          )}
+                          <div className="flex items-center justify-end gap-1.5">
+                            {item.remaining > 0 ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openSheet({
+                                      type: 'invoice-soa',
+                                      invoiceId: item.invoice.id,
+                                    });
+                                  }}
+                                  className="inline-flex h-8 items-center gap-1 rounded-[7px] px-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  <span>SOA</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openSheet({
+                                      type: 'record-payment',
+                                      invoiceId: item.invoice.id,
+                                    });
+                                  }}
+                                  className="h-8 rounded-[7px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--tint-blue-soft)] transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  Record payment
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openSheet({
+                                    type: 'invoice-soa',
+                                    invoiceId: item.invoice.id,
+                                  });
+                                }}
+                                className="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <span>View SOA</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

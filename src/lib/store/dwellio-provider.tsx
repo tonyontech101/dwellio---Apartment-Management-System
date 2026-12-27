@@ -36,6 +36,8 @@ import { createSeedState } from '@/lib/domain/seed';
 import type {
   AddConcernPayload,
   AddExpensePayload,
+  AddInvoiceLineItemPayload,
+  DepositEntry,
   AddPropertyPayload,
   AddStaffPayload,
   AddTenantPayload,
@@ -44,6 +46,7 @@ import type {
   AdminUpdateClientPlanPayload,
   AdminUpdateClientStatusPayload,
   ChangePlanPayload,
+  CreateCustomInvoicePayload,
   DeleteExpensePayload,
   DwellioState,
   EndLeasePayload,
@@ -51,7 +54,9 @@ import type {
   PropertyScope,
   RecordPaymentPayload,
   RejectPaymentSubmissionPayload,
+  RemoveInvoiceLineItemPayload,
   RevenuePeriod,
+  SendInvoiceReminderPayload,
   SendNotificationPayload,
   SendOverdueAlertsPayload,
   SubmitTenantPaymentPayload,
@@ -86,6 +91,8 @@ export type ActiveSheet =
   | { type: 'add-tenant'; unitId?: string }
   | { type: 'tenant-inspector'; tenantId: string }
   | { type: 'generate-bills' }
+  | { type: 'invoice-soa'; invoiceId: string }
+  | { type: 'create-invoice'; tenantId?: string }
   | { type: 'add-expense' }
   | { type: 'send-notification' }
   | { type: 'staff-form'; staffId?: string }
@@ -130,6 +137,12 @@ export interface DwellioContextValue {
   addTenant: (payload: AddTenantPayload) => void;
   endLease: (payload: EndLeasePayload) => void;
   generateBills: (payload: GenerateBillsPayload) => void;
+  addInvoiceLineItem: (payload: AddInvoiceLineItemPayload) => void;
+  removeInvoiceLineItem: (payload: RemoveInvoiceLineItemPayload) => void;
+  createCustomInvoice: (payload: CreateCustomInvoicePayload) => void;
+  sendInvoiceReminder: (payload: SendInvoiceReminderPayload) => void;
+  markExpensePaid: (expenseId: string) => void;
+  recordDeposit: (entry: Omit<DepositEntry, 'id'>) => void;
   addExpense: (payload: AddExpensePayload) => void;
   deleteExpense: (payload: DeleteExpensePayload) => void;
   sendNotification: (payload: SendNotificationPayload) => void;
@@ -358,6 +371,39 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'GENERATE_BILLS', payload });
   }, []);
 
+  const addInvoiceLineItem = useCallback((payload: AddInvoiceLineItemPayload) => {
+    dispatch({ type: 'ADD_INVOICE_LINE_ITEM', payload });
+  }, []);
+
+  const removeInvoiceLineItem = useCallback(
+    (payload: RemoveInvoiceLineItemPayload) => {
+      dispatch({ type: 'REMOVE_INVOICE_LINE_ITEM', payload });
+    },
+    []
+  );
+
+  const createCustomInvoice = useCallback(
+    (payload: CreateCustomInvoicePayload) => {
+      dispatch({ type: 'CREATE_CUSTOM_INVOICE', payload });
+    },
+    []
+  );
+
+  const sendInvoiceReminder = useCallback(
+    (payload: SendInvoiceReminderPayload) => {
+      dispatch({ type: 'SEND_INVOICE_REMINDER', payload });
+    },
+    []
+  );
+
+  const markExpensePaid = useCallback((expenseId: string) => {
+    dispatch({ type: 'MARK_EXPENSE_PAID', payload: { expenseId } });
+  }, []);
+
+  const recordDeposit = useCallback((payload: Omit<DepositEntry, 'id'>) => {
+    dispatch({ type: 'RECORD_DEPOSIT', payload });
+  }, []);
+
   const addExpense = useCallback((payload: AddExpensePayload) => {
     dispatch({ type: 'ADD_EXPENSE', payload });
   }, []);
@@ -539,6 +585,12 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       addTenant,
       endLease,
       generateBills,
+      addInvoiceLineItem,
+      removeInvoiceLineItem,
+      createCustomInvoice,
+      sendInvoiceReminder,
+      markExpensePaid,
+      recordDeposit,
       addExpense,
       deleteExpense,
       sendNotification,
@@ -595,6 +647,12 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       addTenant,
       endLease,
       generateBills,
+      addInvoiceLineItem,
+      removeInvoiceLineItem,
+      createCustomInvoice,
+      sendInvoiceReminder,
+      markExpensePaid,
+      recordDeposit,
       addExpense,
       deleteExpense,
       sendNotification,

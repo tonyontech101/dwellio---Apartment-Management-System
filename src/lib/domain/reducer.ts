@@ -1,5 +1,7 @@
+import { validateDeposit } from './deposits';
 import { previewMonthlyBills } from './financial-metrics';
 import { formatPHP } from './format';
+import { getInvoiceLineItems, getInvoiceNumber, sumLineItems } from './invoices';
 import { deriveInvoiceStatus } from './metrics';
 import { getPlanById, SUBSCRIPTION_PLANS } from './plans';
 import { createSeedState } from './seed';
@@ -10,6 +12,7 @@ import type {
   DwellioAction,
   DwellioState,
   Expense,
+  InvoiceLineItem,
   NotificationItem,
   PaymentSubmission,
   Property,
@@ -536,6 +539,15 @@ export function dwellioReducer(
           dueDate: item.dueDate,
           amountDue: item.amountDue,
           amountPaid: 0,
+          invoiceNumber: `INV-${billingMonth.replace(/[^0-9]/g, '')}-${item.unit.code.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`,
+          lineItems: [
+            {
+              id: `${id}-rent`,
+              type: 'rent',
+              label: 'Monthly Rent',
+              amount: item.amountDue,
+            },
+          ],
         };
       });
 
@@ -559,6 +571,248 @@ export function dwellioReducer(
         lastUpdatedAt: timestamp,
         invoices: [...state.invoices, ...newInvoices],
         activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'ADD_INVOICE_LINE_ITEM': {
+      const { invoiceId, type } = action.payload;
+      const invoice = state.invoices.find((i) => i.id === invoiceId);
+      if (!invoice) return state;
+
+      const label = action.payload.label.trim();
+      const amount = Math.round(action.payload.amount);
+      if (!label || !Number.isFinite(amount) || amount === 0) return state;
+      if (type !== 'adjustment' && amount < 0) return state;
+
+      const currentItems = getInvoiceLineItems(invoice);
+      const newItem: InvoiceLineItem = {
+        id: nextId('li'),
+        type,
+        label,
+        amount,
+        detail: action.payload.detail?.trim() || undefined,
+      };
+      const nextItems = [...currentItems, newItem];
+      const nextAmountDue = sumLineItems(nextItems);
+      if (nextAmountDue <= 0 || nextAmountDue < invoice.amountPaid) {
+        return state;
+      }
+
+      const property = state.properties.find((p) => p.id === invoice.propertyId);
+      const unit = state.units.find((u) => u.id === invoice.unitId);
+      const invNumber = getInvoiceNumber(invoice, unit?.code);
+      const timestamp = nowIso();
+      const signedLabel =
+        amount < 0 ? `-${formatPHP(Math.abs(amount))}` : `+${formatPHP(amount)}`;
+
+      const log = createLog(
+        'Billing',
+        amount < 0 ? 'Applied invoice credit adjustment' : 'Added invoice line item',
+        `${invNumber} (${property?.shortName ?? invoice.propertyId} Unit ${unit?.code ?? invoice.unitId}) · ${label} (${signedLabel})`,
+        invoice.propertyId,
+        timestamp
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        invoices: state.invoices.map((inv) =>
+          inv.id === invoice.id
+            ? {
+                ...inv,
+                invoiceNumber: inv.invoiceNumber ?? invNumber,
+                lineItems: nextItems,
+                amountDue: nextAmountDue,
+              }
+            : inv
+        ),
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'REMOVE_INVOICE_LINE_ITEM': {
+      const { invoiceId, lineItemId } = action.payload;
+      const invoice = state.invoices.find((i) => i.id === invoiceId);
+      if (!invoice) return state;
+
+      const currentItems = getInvoiceLineItems(invoice);
+      if (currentItems.length <= 1) return state;
+
+      const targetItem = currentItems.find((item) => item.id === lineItemId);
+      if (!targetItem) return state;
+
+      const nextItems = currentItems.filter((item) => item.id !== lineItemId);
+      const nextAmountDue = sumLineItems(nextItems);
+      if (nextAmountDue <= 0 || nextAmountDue < invoice.amountPaid) {
+        return state;
+      }
+
+      const property = state.properties.find((p) => p.id === invoice.propertyId);
+      const unit = state.units.find((u) => u.id === invoice.unitId);
+      const invNumber = getInvoiceNumber(invoice, unit?.code);
+      const timestamp = nowIso();
+
+      const log = createLog(
+        'Billing',
+        'Removed invoice line item',
+        `${invNumber} (${property?.shortName ?? invoice.propertyId} Unit ${unit?.code ?? invoice.unitId}) · Removed ${targetItem.label}`,
+        invoice.propertyId,
+        timestamp
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        invoices: state.invoices.map((inv) =>
+          inv.id === invoice.id
+            ? {
+                ...inv,
+                invoiceNumber: inv.invoiceNumber ?? invNumber,
+                lineItems: nextItems,
+                amountDue: nextAmountDue,
+              }
+            : inv
+        ),
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'CREATE_CUSTOM_INVOICE': {
+      const { tenantId } = action.payload;
+      const billingMonth = action.payload.billingMonth.trim();
+      const dueDate = action.payload.dueDate.trim();
+      if (!/^\d{4}-\d{2}$/.test(billingMonth) || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+        return state;
+      }
+
+      const tenant = state.tenants.find(
+        (t) => t.id === tenantId && t.status === 'active'
+      );
+      if (!tenant) return state;
+
+      const unit = state.units.find((u) => u.id === tenant.unitId);
+      const property = state.properties.find((p) => p.id === tenant.propertyId);
+      if (!unit || !property) return state;
+
+      if (!Array.isArray(action.payload.lineItems) || action.payload.lineItems.length === 0) {
+        return state;
+      }
+
+      const cleanItems: InvoiceLineItem[] = [];
+      for (const raw of action.payload.lineItems) {
+        const label = raw.label.trim();
+        const amount = Math.round(raw.amount);
+        if (!label || !Number.isFinite(amount) || amount === 0) return state;
+        if (raw.type !== 'adjustment' && amount < 0) return state;
+        cleanItems.push({
+          id: nextId('li'),
+          type: raw.type,
+          label,
+          amount,
+          detail: raw.detail?.trim() || undefined,
+        });
+      }
+
+      const amountDue = sumLineItems(cleanItems);
+      if (amountDue <= 0) return state;
+
+      const existingSameCycle = state.invoices.filter(
+        (inv) => inv.unitId === unit.id && inv.billingMonth === billingMonth
+      ).length;
+      const monthDigits = billingMonth.replace(/[^0-9]/g, '');
+      const cleanUnitCode = unit.code.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      const invoiceNumber =
+        existingSameCycle === 0
+          ? `INV-${monthDigits}-${cleanUnitCode}`
+          : `INV-${monthDigits}-${cleanUnitCode}-C${existingSameCycle + 1}`;
+
+      const newInvoice: RentInvoice = {
+        id: nextId('inv-custom'),
+        propertyId: property.id,
+        unitId: unit.id,
+        tenantId: tenant.id,
+        billingMonth,
+        dueDate,
+        amountDue,
+        amountPaid: 0,
+        invoiceNumber,
+        lineItems: cleanItems,
+      };
+
+      const timestamp = nowIso();
+      const log = createLog(
+        'Billing',
+        'Created custom invoice',
+        `${invoiceNumber} for ${tenant.fullName} (${property.shortName} Unit ${unit.code}) · ${cleanItems.length} ${cleanItems.length === 1 ? 'item' : 'items'} · ${formatPHP(amountDue)}`,
+        property.id,
+        timestamp
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        invoices: [...state.invoices, newInvoice],
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'SEND_INVOICE_REMINDER': {
+      const { invoiceId } = action.payload;
+      const invoice = state.invoices.find((i) => i.id === invoiceId);
+      if (!invoice) return state;
+
+      const remaining = Math.max(0, invoice.amountDue - invoice.amountPaid);
+      if (remaining <= 0) return state;
+
+      const property = state.properties.find((p) => p.id === invoice.propertyId);
+      const unit = state.units.find((u) => u.id === invoice.unitId);
+      const tenant = state.tenants.find((t) => t.id === invoice.tenantId);
+
+      const propLabel = property?.shortName ?? invoice.propertyId;
+      const unitLabel = unit ? `Unit ${unit.code}` : invoice.unitId;
+      const tenantName = tenant?.fullName ?? 'Tenant';
+      const invNumber = getInvoiceNumber(invoice, unit?.code);
+      const status = deriveInvoiceStatus(invoice, state.referenceDate);
+      const channel = action.payload.channel ?? 'SMS';
+      const timestamp = nowIso();
+
+      const notice: NotificationItem = {
+        id: nextId('not'),
+        propertyId: invoice.propertyId,
+        type: status === 'overdue' ? 'overdue_alert' : 'rent_reminder',
+        title:
+          status === 'overdue'
+            ? `Overdue balance reminder · ${propLabel} ${unitLabel}`
+            : `Statement of Account reminder · ${propLabel} ${unitLabel}`,
+        message: `${tenantName} (${invNumber}) has an unpaid balance of ${formatPHP(remaining)} for ${invoice.billingMonth} (due ${invoice.dueDate}).`,
+        recipientLabel: `${tenantName} (${unitLabel})`,
+        channel,
+        createdAt: timestamp,
+        read: false,
+      };
+
+      const log = createLog(
+        'Notification',
+        'Sent invoice payment reminder',
+        `${invNumber} to ${tenantName} (${propLabel} ${unitLabel}) via ${channel} · Balance ${formatPHP(remaining)}`,
+        invoice.propertyId,
+        timestamp
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        notifications: [notice, ...state.notifications],
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'RECORD_DEPOSIT': {
+      if (validateDeposit(state, action.payload)) return state;
+      return {
+        ...state,
+        depositEntries: [{ ...action.payload, id: nextId('deposit') }, ...state.depositEntries],
+        lastUpdatedAt: nowIso(),
       };
     }
 
@@ -593,6 +847,8 @@ export function dwellioReducer(
         date: date.trim(),
         vendor: vendor || 'General Vendor',
         note: action.payload.note?.trim() || undefined,
+        paymentStatus: action.payload.paymentStatus === 'unpaid' ? 'unpaid' : 'paid',
+        receiptReference: action.payload.receiptReference?.trim() || undefined,
       };
 
       const log = createLog(
@@ -608,6 +864,18 @@ export function dwellioReducer(
         lastUpdatedAt: timestamp,
         expenses: [newExpense, ...state.expenses],
         activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'MARK_EXPENSE_PAID': {
+      const expense = state.expenses.find((item) => item.id === action.payload.expenseId);
+      if (expense?.paymentStatus !== 'unpaid') return state;
+      return {
+        ...state,
+        lastUpdatedAt: nowIso(),
+        expenses: state.expenses.map((item) =>
+          item.id === expense.id ? { ...item, paymentStatus: 'paid' } : item
+        ),
       };
     }
 
@@ -1296,7 +1564,7 @@ export function parseStoredState(raw: string | null): DwellioState {
       return createSeedState();
     }
 
-    return parsed as DwellioState;
+    return { ...parsed, depositEntries: Array.isArray(parsed.depositEntries) ? parsed.depositEntries : [] } as DwellioState;
   } catch {
     return createSeedState();
   }

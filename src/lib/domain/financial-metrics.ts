@@ -110,6 +110,7 @@ export function selectFinancialMetrics(
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date));
 
+  const paidExpenses = scopedExpenses.filter((expense) => expense.paymentStatus !== 'unpaid');
   const monthlySeries: MonthlyCashflowPoint[] = [];
   for (let m = 1; m <= 12; m++) {
     const billingMonth = `${CURRENT_YEAR}-${String(m).padStart(2, '0')}`;
@@ -121,7 +122,7 @@ export function selectFinancialMetrics(
     }
 
     let expenses = 0;
-    for (const exp of scopedExpenses) {
+    for (const exp of paidExpenses) {
       if (exp.date.slice(0, 7) === billingMonth) {
         expenses += exp.amount;
       }
@@ -167,7 +168,7 @@ export function selectFinancialMetrics(
     }
   }
 
-  const currentMonthExpensesList = scopedExpenses.filter(
+  const currentMonthExpensesList = paidExpenses.filter(
     (exp) => exp.date.slice(0, 7) === CURRENT_BILLING_MONTH
   );
   const currentYearMonths = new Set(monthlySeries.map((m) => m.billingMonth));

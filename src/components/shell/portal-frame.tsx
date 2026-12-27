@@ -184,7 +184,7 @@ export function PortalFrame({
                         aria-current={active ? 'page' : undefined}
                         className={`flex h-10 items-center justify-between gap-2 rounded-[8px] px-2.5 text-[14px] transition-colors ${
                           active
-                            ? 'bg-[var(--bg-active-nav)] font-semibold text-[var(--text-primary)]'
+                            ? 'brand-panel font-semibold'
                             : 'font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                         }`}
                       >
@@ -192,7 +192,7 @@ export function PortalFrame({
                           <Icon
                             className={`h-[18px] w-[18px] shrink-0 ${
                               active
-                                ? 'text-[var(--text-primary)]'
+                                ? 'text-white'
                                 : 'text-[var(--text-tertiary)]'
                             }`}
                             strokeWidth={1.6}

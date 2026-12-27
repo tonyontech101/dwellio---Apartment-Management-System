@@ -10,6 +10,7 @@ import {
   formatShortDate,
   formatTimeStamp,
 } from '@/lib/domain/format';
+import { getInvoiceLineItems, getInvoiceNumber } from '@/lib/domain/invoices';
 import type { PaymentMethod, PaymentSubmissionStatus } from '@/lib/domain/types';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import { StatusBadge, type BadgeTone } from '@/components/ui/badge';
@@ -302,33 +303,79 @@ export default function TenantPaymentsPage() {
               </div>
 
               {/* Selected Bill Summary */}
-              {selectedInvoice && (
-                <div className="grid grid-cols-1 gap-2 rounded-[10px] border border-[var(--border-separator)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-[13px] sm:grid-cols-3">
-                  <div>
-                    <span className="text-[var(--text-secondary)]">Billing cycle: </span>
-                    <span className="num font-medium text-[var(--text-primary)]">
-                      {formatMonthLabel(selectedInvoice.invoice.billingMonth)}
-                    </span>
+              {selectedInvoice && (() => {
+                const selectedItems = getInvoiceLineItems(selectedInvoice.invoice);
+                const invNo = getInvoiceNumber(
+                  selectedInvoice.invoice,
+                  tenantMetrics.unit.code
+                );
+                return (
+                  <div className="space-y-2.5 rounded-[10px] border border-[var(--border-separator)] bg-[var(--bg-surface-secondary)] px-4 py-3 text-[13px]">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div>
+                        <span className="text-[var(--text-secondary)]">Statement: </span>
+                        <span className="num font-medium text-[var(--text-primary)]">
+                          {formatMonthLabel(selectedInvoice.invoice.billingMonth)} · {invNo}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[var(--text-secondary)]">Due date: </span>
+                        <span className="num font-medium text-[var(--text-primary)]">
+                          {formatFullDate(selectedInvoice.invoice.dueDate)} (
+                          {formatDueCountdown(
+                            selectedInvoice.invoice.dueDate,
+                            state.referenceDate
+                          )}
+                          )
+                        </span>
+                      </div>
+                      <div className="sm:text-right">
+                        <span className="text-[var(--text-secondary)]">Remaining: </span>
+                        <span className="num font-semibold text-[var(--text-primary)]">
+                          {formatPHP(selectedInvoice.remaining)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {selectedItems.length > 1 && (
+                      <div className="border-t border-[var(--border-row)] pt-2.5">
+                        <div className="mb-1.5 text-[13px] font-medium text-[var(--text-secondary)]">
+                          Itemized charges ({selectedItems.length})
+                        </div>
+                        <ul className="space-y-1">
+                          {selectedItems.map((item) => (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 text-[13px]"
+                            >
+                              <span className="text-[var(--text-primary)]">
+                                {item.label}
+                                {item.detail ? (
+                                  <span className="num text-[var(--text-secondary)]">
+                                    {' '}
+                                    · {item.detail}
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span
+                                className={`num font-medium ${
+                                  item.amount < 0
+                                    ? 'text-[var(--status-green-text)]'
+                                    : 'text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {item.amount < 0
+                                  ? `-${formatPHP(Math.abs(item.amount))}`
+                                  : formatPHP(item.amount)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <span className="text-[var(--text-secondary)]">Due date: </span>
-                    <span className="num font-medium text-[var(--text-primary)]">
-                      {formatFullDate(selectedInvoice.invoice.dueDate)} (
-                      {formatDueCountdown(
-                        selectedInvoice.invoice.dueDate,
-                        state.referenceDate
-                      )}
-                      )
-                    </span>
-                  </div>
-                  <div className="sm:text-right">
-                    <span className="text-[var(--text-secondary)]">Remaining: </span>
-                    <span className="num font-semibold text-[var(--text-primary)]">
-                      {formatPHP(selectedInvoice.remaining)}
-                    </span>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Online Payment Channel */}
               <div>

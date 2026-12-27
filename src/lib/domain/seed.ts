@@ -172,6 +172,20 @@ const JAN_UPCOMING_UNITS: Array<{ unitId: string; dueDate: string }> = [
   { unitId: 'unit-so-303', dueDate: '2027-01-05' },
 ];
 
+// One-time rent credits agreed with tenants after work disrupted their units.
+const HISTORICAL_RENT_CREDITS: Record<string, { amount: number; reason: string }> = {
+  '2026-04:unit-ac-203': { amount: 3500, reason: 'Bathroom plumbing repair' },
+  '2026-05:unit-ac-202': { amount: 7500, reason: 'Bathroom temporarily out of service' },
+  '2026-05:unit-so-303': { amount: 6000, reason: 'Water damage repairs' },
+  '2026-05:unit-ma-105': { amount: 4500, reason: 'Electrical repairs' },
+  '2026-07:unit-ac-105': { amount: 8500, reason: 'Kitchen temporarily out of service' },
+  '2026-07:unit-so-204': { amount: 7500, reason: 'Ceiling leak repairs' },
+  '2026-07:unit-ma-203': { amount: 4000, reason: 'Water interruption' },
+  '2026-10:unit-ac-303': { amount: 9500, reason: 'Bedroom temporarily out of service' },
+  '2026-10:unit-so-301': { amount: 6000, reason: 'Extended plumbing repair' },
+  '2026-10:unit-ma-103': { amount: 4500, reason: 'Electrical repairs' },
+};
+
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
@@ -209,10 +223,12 @@ export function createSeedState(): DwellioState {
   const transactions: Transaction[] = [];
   let txCounter = 1001;
 
-  // 1. Historical months: 2026-01 through 2026-11 (100% settled for active leases that month)
+  const billingYear = Number(CURRENT_YEAR);
+
+  // 1. Historical invoices and matching receipts for January through November.
   for (let month = 1; month <= 11; month++) {
-    const billingMonth = `2026-${pad2(month)}`;
-    const maxDay = month === 2 ? 28 : 30;
+    const billingMonth = `${CURRENT_YEAR}-${pad2(month)}`;
+    const maxDay = new Date(Date.UTC(billingYear, month, 0)).getUTCDate();
 
     TENANT_SPECS.forEach((spec, idx) => {
       if (month < spec.startMonthIndex) return;
@@ -221,6 +237,8 @@ export function createSeedState(): DwellioState {
       const dueDay = Math.min(spec.rentDueDay, maxDay);
       const dueDate = `${billingMonth}-${pad2(dueDay)}`;
       const invoiceId = `inv-${billingMonth}-${unit.id}`;
+      const credit = HISTORICAL_RENT_CREDITS[`${billingMonth}:${unit.id}`];
+      const rentDue = unit.monthlyRent - (credit?.amount ?? 0);
 
       invoices.push({
         id: invoiceId,
@@ -229,12 +247,19 @@ export function createSeedState(): DwellioState {
         tenantId: tenant.id,
         billingMonth,
         dueDate,
-        amountDue: unit.monthlyRent,
-        amountPaid: unit.monthlyRent,
+        amountDue: rentDue,
+        amountPaid: rentDue,
       });
 
       const method = PAYMENT_METHODS[(idx + month) % PAYMENT_METHODS.length];
-      const payDay = Math.max(1, Math.min(dueDay, maxDay));
+      // Most tenants pay near the due date, with occasional early and late transfers.
+      const paymentOffset = [-2, 0, 0, 1, 0, -1, 0, 4][(idx + 3 * month) % 8];
+      const leaseStartDay = spec.leaseStart.startsWith(billingMonth)
+        ? Number(spec.leaseStart.slice(-2))
+        : 1;
+      const paymentDate = new Date(Date.UTC(billingYear, month - 1, Math.max(leaseStartDay, dueDay + paymentOffset)))
+        .toISOString()
+        .slice(0, 10);
       const hour = 9 + ((idx + month) % 9);
       const min = (idx * 7 + month * 11) % 60;
       transactions.push({
@@ -243,10 +268,11 @@ export function createSeedState(): DwellioState {
         propertyId: unit.propertyId,
         unitId: unit.id,
         tenantId: tenant.id,
-        paidAt: `${billingMonth}-${pad2(payDay)}T${pad2(hour)}:${pad2(min)}:00+08:00`,
-        amount: unit.monthlyRent,
+        paidAt: `${paymentDate}T${pad2(hour)}:${pad2(min)}:00+08:00`,
+        amount: rentDue,
         method,
         referenceNo: `DW-${billingMonth.replace('-', '')}-${txCounter}`,
+        note: credit ? `Rent credit: ${credit.reason}` : undefined,
       });
       txCounter++;
     });
@@ -982,6 +1008,7 @@ export function createSeedState(): DwellioState {
     transactions,
     concerns,
     expenses,
+    depositEntries: [],
     notifications,
     staff,
     subscription,

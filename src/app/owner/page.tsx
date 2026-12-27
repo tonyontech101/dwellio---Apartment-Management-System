@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { FinancialStrip } from '@/components/dashboard/financial-strip';
 import { RevenueChart } from '@/components/dashboard/revenue-chart';
 import { Building2, Home, Layers, Occupancy, Users } from '@/components/shell/nav-icons';
 import { StatusBadge, type BadgeTone } from '@/components/ui/badge';
@@ -56,6 +57,7 @@ export default function OwnerDashboardPage() {
 
   return (
     <div className="space-y-5">
+      <FinancialStrip />
       <RevenueChart />
       <Card className="overflow-hidden">
         <CardHeader

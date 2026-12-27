@@ -6,6 +6,22 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type UnitStatus = 'occupied' | 'vacant' | 'maintenance';
 export type UnitType = 'Studio' | '1BR' | '2BR';
 export type InvoiceStatus = 'paid' | 'pending' | 'overdue' | 'upcoming';
+export type InvoiceLineItemType =
+  | 'rent'
+  | 'electricity'
+  | 'water'
+  | 'dues'
+  | 'late_fee'
+  | 'adjustment'
+  | 'other';
+
+export interface InvoiceLineItem {
+  id: string;
+  type: InvoiceLineItemType;
+  label: string;
+  amount: number; // Positive for charges; negative allowed for adjustment credits
+  detail?: string;
+}
 export type PaymentMethod =
   | 'GCash'
   | 'Maya'
@@ -113,6 +129,8 @@ export interface RentInvoice {
   dueDate: string;      // YYYY-MM-DD
   amountDue: number;
   amountPaid: number;
+  invoiceNumber?: string;
+  lineItems?: InvoiceLineItem[];
 }
 
 export interface Transaction {
@@ -186,6 +204,8 @@ export interface Expense {
   date: string; // YYYY-MM-DD
   vendor: string;
   note?: string;
+  paymentStatus?: 'paid' | 'unpaid';
+  receiptReference?: string;
 }
 
 export interface NotificationItem {
@@ -248,6 +268,16 @@ export interface ActivityLogEntry {
   propertyId?: PropertyId | 'all';
 }
 
+export interface DepositEntry {
+  id: string;
+  tenantId: string;
+  kind: 'receipt' | 'refund' | 'deduction';
+  amount: number;
+  date: string;
+  reference: string;
+  note: string;
+}
+
 export interface DwellioState {
   referenceDate: string; // YYYY-MM-DD
   lastUpdatedAt: string; // ISO string
@@ -258,6 +288,7 @@ export interface DwellioState {
   transactions: Transaction[];
   concerns: TenantConcern[];
   expenses: Expense[];
+  depositEntries: DepositEntry[];
   notifications: NotificationItem[];
   staff: StaffMember[];
   subscription: SubscriptionState;
@@ -352,6 +383,36 @@ export interface GenerateBillsPayload {
   scope: PropertyScope;
 }
 
+export interface AddInvoiceLineItemPayload {
+  invoiceId: string;
+  type: InvoiceLineItemType;
+  label: string;
+  amount: number;
+  detail?: string;
+}
+
+export interface RemoveInvoiceLineItemPayload {
+  invoiceId: string;
+  lineItemId: string;
+}
+
+export interface CreateCustomInvoicePayload {
+  tenantId: string;
+  billingMonth: string; // YYYY-MM
+  dueDate: string;      // YYYY-MM-DD
+  lineItems: Array<{
+    type: InvoiceLineItemType;
+    label: string;
+    amount: number;
+    detail?: string;
+  }>;
+}
+
+export interface SendInvoiceReminderPayload {
+  invoiceId: string;
+  channel?: NotificationChannel;
+}
+
 export interface AddExpensePayload {
   propertyId: PropertyId | 'portfolio';
   category: ExpenseCategory;
@@ -360,6 +421,8 @@ export interface AddExpensePayload {
   date: string;
   vendor: string;
   note?: string;
+  paymentStatus?: 'paid' | 'unpaid';
+  receiptReference?: string;
 }
 
 export interface DeleteExpensePayload {
@@ -457,7 +520,13 @@ export type DwellioAction =
   | { type: 'ADD_TENANT'; payload: AddTenantPayload }
   | { type: 'END_LEASE'; payload: EndLeasePayload }
   | { type: 'GENERATE_BILLS'; payload: GenerateBillsPayload }
+  | { type: 'ADD_INVOICE_LINE_ITEM'; payload: AddInvoiceLineItemPayload }
+  | { type: 'REMOVE_INVOICE_LINE_ITEM'; payload: RemoveInvoiceLineItemPayload }
+  | { type: 'CREATE_CUSTOM_INVOICE'; payload: CreateCustomInvoicePayload }
+  | { type: 'SEND_INVOICE_REMINDER'; payload: SendInvoiceReminderPayload }
+  | { type: 'RECORD_DEPOSIT'; payload: Omit<DepositEntry, 'id'> }
   | { type: 'ADD_EXPENSE'; payload: AddExpensePayload }
+  | { type: 'MARK_EXPENSE_PAID'; payload: { expenseId: string } }
   | { type: 'DELETE_EXPENSE'; payload: DeleteExpensePayload }
   | { type: 'SEND_NOTIFICATION'; payload: SendNotificationPayload }
   | { type: 'SEND_OVERDUE_ALERTS'; payload: SendOverdueAlertsPayload }

@@ -38,6 +38,8 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
   const [amountInput, setAmountInput] = useState('');
   const [date, setDate] = useState(state.referenceDate);
   const [vendor, setVendor] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState<'paid' | 'unpaid'>('paid');
+  const [receiptReference, setReceiptReference] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -50,6 +52,8 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
     setDate(state.referenceDate);
     setVendor('');
     setNote('');
+    setPaymentStatus('paid');
+    setReceiptReference('');
     setErrors({});
   }, [open, scope, state.referenceDate]);
 
@@ -92,6 +96,8 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
       date: cleanDate,
       vendor: cleanVendor,
       note: note.trim() || undefined,
+      paymentStatus,
+      receiptReference,
     });
     onClose();
   };
@@ -291,6 +297,21 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
           )}
         </div>
 
+        <div className="grid grid-cols-2 gap-3">
+          <label className="space-y-1">
+            Payment status
+            <select className="block w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-2"
+              value={paymentStatus} onChange={(event) => setPaymentStatus(event.target.value as 'paid' | 'unpaid')}>
+              <option value="paid">Paid</option>
+              <option value="unpaid">Unpaid</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            Receipt reference
+            <input className="block w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-2"
+              value={receiptReference} onChange={(event) => setReceiptReference(event.target.value)} />
+          </label>
+        </div>
         <div>
           <label
             htmlFor="expense-note"

@@ -5,18 +5,19 @@
   --font-ui: "DM Sans Variable", system-ui, sans-serif;
 
   /* Grouped Light Surfaces */
-  --bg-canvas: #f7f8fa;
+  --bg-canvas: #f1f3f1;
   --bg-sidebar: #ffffff;
   --bg-surface: #ffffff;
-  --bg-surface-secondary: #f2f2f7;
-  --bg-hover: #eaeaef;
-  --bg-active-nav: #eef0f4;
+  --bg-surface-secondary: #f1f5f2;
+  --bg-hover: #e7efea;
+  --bg-active-nav: #e4f4ec;
+  --brand-gradient: linear-gradient(60deg, #537719 0%, #367939 40%, #005a46 100%);
 
   /* Borders & Hairlines */
-  --border-separator: #e2e2e7;
-  --border-row: #ececf0;
+  --border-separator: #e3e8e4;
+  --border-row: #edf0ed;
   --border-control: #d1d1d6;
-  --chart-grid: #e5e5ea;
+  --chart-grid: #e4ebe6;
 
   /* Text Hierarchy (WCAG AA >= 4.5:1 on white & #f5f5f7) */
   --text-primary: #1d1d1f;
@@ -24,10 +25,10 @@
   --text-tertiary: #636366;
 
   /* Semantic tints */
-  --tint-blue: #0066d6;
-  --tint-blue-hover: #0052b0;
-  --tint-blue-text: #0055b8;
-  --tint-blue-soft: #eaf3ff;
+  --tint-blue: #006748;
+  --tint-blue-hover: #004f38;
+  --tint-blue-text: #006247;
+  --tint-blue-soft: #e4f4ec;
 
   --tint-green: var(--tint-blue);
   --status-green-bg: var(--bg-surface-secondary);
@@ -45,7 +46,7 @@
   --unit-occupied-bg: var(--tint-blue-soft);
   --unit-occupied-border: var(--tint-blue-soft);
   --unit-occupied-text: var(--tint-blue-text);
-  --unit-vacant-bg: #f2f2f7;
+  --unit-vacant-bg: #f1f5f2;
   --unit-vacant-border: #d8d8df;
   --unit-vacant-text: #58585e;
   --unit-maint-bg: #fff4e5;
@@ -54,8 +55,8 @@
 
   /* Chart Fills */
   --chart-expected: #dce2ed;
-  --chart-collected: #4079ed;
-  --chart-collected-current: #154bc2;
+  --chart-collected: #359879;
+  --chart-collected-current: #005e47;
 
   /* Radius System */
   --radius-card: 14px;
@@ -86,10 +87,10 @@
   --text-secondary: #aeaeb2;
   --text-tertiary: #8e8e93;
 
-  --tint-blue: #0a84ff;
-  --tint-blue-hover: #3399ff;
-  --tint-blue-text: #4da3ff;
-  --tint-blue-soft: #102840;
+  --tint-blue: #087554;
+  --tint-blue-hover: #006848;
+  --tint-blue-text: #84dfba;
+  --tint-blue-soft: #163c31;
 
   --tint-green: var(--tint-blue);
   --status-green-bg: var(--bg-surface-secondary);
@@ -114,8 +115,8 @@
   --unit-maint-text: #ffb340;
 
   --chart-expected: #454954;
-  --chart-collected: #0a84ff;
-  --chart-collected-current: #4da3ff;
+  --chart-collected: #32876e;
+  --chart-collected-current: #84dfba;
 
   --overlay-scrim: rgba(0, 0, 0, 0.56);
   --shadow-sheet: -12px 0 40px rgba(0, 0, 0, 0.55);
@@ -152,4 +153,49 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--tint-blue);
   outline-offset: 2px;
+}
+
+.brand-panel {
+  color: white;
+  background: var(--brand-gradient);
+}
+
+.income-column {
+  --bar-width: 80%;
+  box-shadow: inset 1px 0 var(--chart-grid);
+}
+
+.income-column:last-child {
+  --bar-width: 100%;
+}
+
+.income-bar,
+.income-target {
+  width: var(--bar-width);
+}
+
+.income-bar {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 78%) 6px 7px),
+    linear-gradient(to top, #91c975, #36a287 84%);
+}
+
+.income-connector {
+  position: absolute;
+  inset: 0 0 0 var(--bar-width);
+  background: linear-gradient(to top, #cce4bb, #83c3b4 70%);
+}
+
+.income-column[aria-pressed="true"] {
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--chart-collected) 28%, transparent));
+}
+
+.income-column[aria-pressed="true"] > .income-bar {
+  background: linear-gradient(28deg, #7ea12e, #006248 80%);
+}
+
+@container (min-width: 640px) {
+  .month-amount {
+    display: block;
+  }
 }

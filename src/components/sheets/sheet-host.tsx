@@ -3,8 +3,10 @@
 import React from 'react';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import { ConcernInspectorSheet } from '@/components/sheets/concern-inspector-sheet';
+import { CreateInvoiceSheet } from '@/components/sheets/create-invoice-sheet';
 import { ExpenseSheet } from '@/components/sheets/expense-sheet';
 import { GenerateBillsSheet } from '@/components/sheets/generate-bills-sheet';
+import { InvoiceSoaSheet } from '@/components/sheets/invoice-soa-sheet';
 import { NotificationSheet } from '@/components/sheets/notification-sheet';
 import { PropertySheet } from '@/components/sheets/property-sheet';
 import { RecordPaymentSheet } from '@/components/sheets/record-payment-sheet';
@@ -106,6 +108,23 @@ export function SheetHost() {
 
       <GenerateBillsSheet
         open={activeSheet?.type === 'generate-bills'}
+        onClose={closeSheet}
+      />
+
+      <InvoiceSoaSheet
+        invoiceId={
+          activeSheet?.type === 'invoice-soa' ? activeSheet.invoiceId : null
+        }
+        onClose={closeSheet}
+      />
+
+      <CreateInvoiceSheet
+        open={activeSheet?.type === 'create-invoice'}
+        initialTenantId={
+          activeSheet?.type === 'create-invoice'
+            ? activeSheet.tenantId
+            : undefined
+        }
         onClose={closeSheet}
       />
 
