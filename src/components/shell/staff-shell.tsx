@@ -28,14 +28,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 export function StaffShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const {
-    state,
-    staffMetrics,
-    activeStaffId,
-    setActiveStaffId,
-    openSheet,
-    touchSync,
-  } = useDwellio();
+  const { state, staffMetrics, openSheet, touchSync } = useDwellio();
 
   const staff = staffMetrics?.staff;
   const permissions = staffMetrics?.permissions;
@@ -143,82 +136,62 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
       ]
     : [];
 
-  const sidebarExtra = (
+  const sidebarExtra = staff ? (
     <div className="space-y-3">
-      <div>
-        <label
-          htmlFor="staff-account-switcher"
-          className="block px-1 pb-1.5 text-[13px] font-medium text-[var(--text-secondary)]"
-        >
-          Active Staff Account
-        </label>
-        <select
-          id="staff-account-switcher"
-          value={activeStaffId}
-          onChange={(e) => setActiveStaffId(e.target.value)}
-          className="h-9 w-full rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] cursor-pointer"
-        >
-          {state.staff.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.fullName} ({member.role})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {staff && (
-        <div className="rounded-[10px] border border-[var(--border-separator)] bg-[var(--bg-surface)] p-3 space-y-2.5">
-          <div>
-            <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
-              {staff.role}
-            </div>
-            <div className="mt-0.5 text-[13px] text-[var(--text-secondary)] leading-snug">
-              <span className="num font-medium text-[var(--text-primary)]">
-                {assignedProperties.length}
-              </span>{' '}
-              {assignedProperties.length === 1 ? 'building' : 'buildings'}:{' '}
-              {buildingSummary}
-            </div>
+      <div className="rounded-[10px] border border-[var(--border-separator)] bg-[var(--bg-surface)] p-3 space-y-2.5">
+        <div>
+          <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+            {staff.fullName}
           </div>
-
-          <div className="border-t border-[var(--border-row)] pt-2">
-            <div className="mb-1.5 text-[13px] font-medium text-[var(--text-secondary)]">
-              Role permissions
-            </div>
-            <ul className="space-y-1">
-              {permissionItems.map((perm) => (
-                <li
-                  key={perm.label}
-                  className="flex items-center justify-between gap-2 text-[13px]"
-                >
-                  <span
-                    className={
-                      perm.enabled
-                        ? 'text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)]'
-                    }
-                  >
-                    {perm.label}
-                  </span>
-                  {perm.enabled ? (
-                    <span className="inline-flex items-center gap-1 font-medium text-[var(--status-green-text)]">
-                      <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                      <span>On</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                      <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                      <span>Off</span>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+          <div className="text-[13px] text-[var(--text-secondary)] truncate">
+            {staff.role}
+          </div>
+          <div className="mt-1 text-[13px] text-[var(--text-secondary)] leading-snug">
+            <span className="num font-medium text-[var(--text-primary)]">
+              {assignedProperties.length}
+            </span>{' '}
+            {assignedProperties.length === 1 ? 'building' : 'buildings'}:{' '}
+            {buildingSummary}
           </div>
         </div>
-      )}
+
+        <div className="border-t border-[var(--border-row)] pt-2">
+          <div className="mb-1.5 text-[13px] font-medium text-[var(--text-secondary)]">
+            Role permissions
+          </div>
+          <ul className="space-y-1">
+            {permissionItems.map((perm) => (
+              <li
+                key={perm.label}
+                className="flex items-center justify-between gap-2 text-[13px]"
+              >
+                <span
+                  className={
+                    perm.enabled
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)]'
+                  }
+                >
+                  {perm.label}
+                </span>
+                {perm.enabled ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-[var(--status-green-text)]">
+                    <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                    <span>On</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+                    <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                    <span>Off</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
-  );
+  ) : null;
 
   const toolbarRight = (
     <>

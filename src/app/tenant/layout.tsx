@@ -1,4 +1,5 @@
 import React from 'react';
+import { RoleGuard } from '@/components/auth/role-guard';
 import { TenantShell } from '@/components/shell/tenant-shell';
 
 export default function TenantLayout({
@@ -6,5 +7,9 @@ export default function TenantLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <TenantShell>{children}</TenantShell>;
+  return (
+    <RoleGuard allowedRole="tenant">
+      <TenantShell>{children}</TenantShell>
+    </RoleGuard>
+  );
 }

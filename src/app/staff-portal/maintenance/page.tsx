@@ -61,8 +61,8 @@ export default function StaffMaintenancePage() {
           </div>
           <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
             Your role ({staff.role}) does not have Resolve Concerns permission.
-            Switch staff accounts in the sidebar or ask the Property Owner to
-            grant access.
+            Sign out to log in with an authorized account or ask the Property
+            Owner to grant access.
           </p>
           <div className="pt-1">
             <Link

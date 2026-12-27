@@ -63,8 +63,8 @@ export default function StaffPaymentsPage() {
           </div>
           <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
             Your role ({staff.role}) does not have Record Payments permission.
-            Switch staff accounts in the sidebar or ask the Property Owner to
-            grant access.
+            Sign out to log in with an authorized account or ask the Property
+            Owner to grant access.
           </p>
           <div className="pt-1">
             <Link

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -23,22 +23,7 @@ const ROUTE_META: Record<string, { title: string }> = {
 
 export function TenantShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { state, tenantMetrics, activeTenantId, setActiveTenantId } = useDwellio();
-
-  const activeTenants = useMemo(
-    () => state.tenants.filter((t) => t.status === 'active'),
-    [state.tenants]
-  );
-
-  const propertyById = useMemo(
-    () => new Map(state.properties.map((p) => [p.id, p])),
-    [state.properties]
-  );
-
-  const unitById = useMemo(
-    () => new Map(state.units.map((u) => [u.id, u])),
-    [state.units]
-  );
+  const { tenantMetrics } = useDwellio();
 
   const pageTitle = ROUTE_META[pathname]?.title ?? 'My Home';
   const pageSubtitle = tenantMetrics
@@ -87,64 +72,36 @@ export function TenantShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  const sidebarExtra = (
-    <div className="space-y-3">
-      <div>
-        <label
-          htmlFor="resident-account-select"
-          className="block px-1 pb-1.5 text-[13px] font-medium text-[var(--text-secondary)]"
-        >
-          Resident Account
-        </label>
-        <select
-          id="resident-account-select"
-          value={activeTenantId}
-          onChange={(e) => setActiveTenantId(e.target.value)}
-          className="h-9 w-full rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[13px] text-[var(--text-primary)] cursor-pointer"
-        >
-          {activeTenants.map((tenant) => {
-            const prop = propertyById.get(tenant.propertyId);
-            const unit = unitById.get(tenant.unitId);
-            const propShort = prop?.shortName ?? tenant.propertyId;
-            const unitCode = unit?.code ?? '';
-            return (
-              <option key={tenant.id} value={tenant.id}>
-                {tenant.fullName} · {propShort} {unitCode}
-              </option>
-            );
-          })}
-        </select>
+  const sidebarExtra = tenantMetrics ? (
+    <div className="rounded-[10px] border border-[var(--border-separator)] bg-[var(--bg-surface)] p-3 space-y-1.5">
+      <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+        {tenantMetrics.tenant.fullName}
       </div>
-
-      {tenantMetrics && (
-        <div className="rounded-[10px] border border-[var(--border-separator)] bg-[var(--bg-surface)] p-3 space-y-1.5">
-          <div className="text-[13px] font-medium text-[var(--text-primary)] truncate">
-            {tenantMetrics.property.name}
-          </div>
-          <dl className="space-y-1 text-[13px]">
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-[var(--text-secondary)]">Unit</dt>
-              <dd className="num font-medium text-[var(--text-primary)]">
-                Unit {tenantMetrics.unit.code}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-[var(--text-secondary)]">Room type</dt>
-              <dd className="font-medium text-[var(--text-primary)]">
-                {tenantMetrics.unit.type}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2 border-t border-[var(--border-row)] pt-1.5">
-              <dt className="text-[var(--text-secondary)]">Monthly rent</dt>
-              <dd className="num font-semibold text-[var(--text-primary)]">
-                {formatPHP(tenantMetrics.unit.monthlyRent)}
-              </dd>
-            </div>
-          </dl>
+      <div className="text-[13px] text-[var(--text-secondary)] truncate">
+        {tenantMetrics.property.name}
+      </div>
+      <dl className="space-y-1 pt-1 text-[13px] border-t border-[var(--border-row)]">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-[var(--text-secondary)]">Unit</dt>
+          <dd className="num font-medium text-[var(--text-primary)]">
+            Unit {tenantMetrics.unit.code}
+          </dd>
         </div>
-      )}
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-[var(--text-secondary)]">Room type</dt>
+          <dd className="font-medium text-[var(--text-primary)]">
+            {tenantMetrics.unit.type}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--border-row)] pt-1.5">
+          <dt className="text-[var(--text-secondary)]">Monthly rent</dt>
+          <dd className="num font-semibold text-[var(--text-primary)]">
+            {formatPHP(tenantMetrics.unit.monthlyRent)}
+          </dd>
+        </div>
+      </dl>
     </div>
-  );
+  ) : null;
 
   const toolbarRight = (() => {
     if (pathname === '/tenant/concerns') {

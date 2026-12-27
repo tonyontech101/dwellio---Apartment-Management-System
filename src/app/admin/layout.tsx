@@ -1,4 +1,5 @@
 import React from 'react';
+import { RoleGuard } from '@/components/auth/role-guard';
 import { AdminShell } from '@/components/shell/admin-shell';
 
 export default function AdminLayout({
@@ -6,5 +7,9 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <AdminShell>{children}</AdminShell>;
+  return (
+    <RoleGuard allowedRole="admin">
+      <AdminShell>{children}</AdminShell>
+    </RoleGuard>
+  );
 }

@@ -14,6 +14,12 @@ import {
   type AdminPlatformMetrics,
 } from '@/lib/domain/admin-metrics';
 import {
+  authenticateUser,
+  getRoleHomeRoute,
+  parseStoredSession,
+  type AuthSession,
+} from '@/lib/domain/auth';
+import {
   selectFinancialMetrics,
   type FinancialMetrics,
 } from '@/lib/domain/financial-metrics';
@@ -60,9 +66,14 @@ import type {
 } from '@/lib/domain/types';
 
 const STORAGE_KEY = 'dwellio.store.v3';
+const AUTH_KEY = 'dwellio.auth.v1';
 const THEME_KEY = 'dwellio.theme.v1';
 const DEFAULT_STAFF_ID = 'staff-01';
 const DEFAULT_TENANT_ID = 'ten-09'; // Marco Villanueva (Acacia Unit 204)
+
+export type SignInResult =
+  | { ok: true; session: AuthSession; homeRoute: string }
+  | { ok: false; error: string };
 
 export type ActiveSheet =
   | { type: 'record-payment'; invoiceId?: string }
@@ -81,6 +92,10 @@ export type ActiveSheet =
   | null;
 
 export interface DwellioContextValue {
+  session: AuthSession | null;
+  authReady: boolean;
+  signIn: (username: string, password: string) => SignInResult;
+  signOut: () => void;
   state: DwellioState;
   metrics: DashboardMetrics;
   financialMetrics: FinancialMetrics;
@@ -140,6 +155,7 @@ const DwellioContext = createContext<DwellioContextValue | null>(null);
 export function DwellioProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(dwellioReducer, undefined, createSeedState);
   const [hydrated, setHydrated] = useState(false);
+  const [session, setSession] = useState<AuthSession | null>(null);
   const [scope, setScope] = useState<PropertyScope>('all');
   const [activeStaffIdState, setActiveStaffIdState] = useState<string>(DEFAULT_STAFF_ID);
   const [activeTenantIdState, setActiveTenantIdState] = useState<string>(DEFAULT_TENANT_ID);
@@ -147,12 +163,18 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
 
-  // Hydrate persisted state & theme safely after mount
+  // Hydrate persisted state, auth session & theme safely after mount
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         dispatch({ type: 'HYDRATE_STATE', payload: parseStoredState(saved) });
+      }
+      const savedSession = parseStoredSession(window.localStorage.getItem(AUTH_KEY));
+      if (savedSession) {
+        setSession(savedSession);
+        if (savedSession.staffId) setActiveStaffIdState(savedSession.staffId);
+        if (savedSession.tenantId) setActiveTenantIdState(savedSession.tenantId);
       }
       const savedTheme = window.localStorage.getItem(THEME_KEY) as ThemeMode | null;
       if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
@@ -205,22 +227,30 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   const activeStaffId = useMemo(() => {
-    if (state.staff.some((s) => s.id === activeStaffIdState)) {
-      return activeStaffIdState;
+    const preferred =
+      session?.role === 'staff' && session.staffId
+        ? session.staffId
+        : activeStaffIdState;
+    if (state.staff.some((s) => s.id === preferred)) {
+      return preferred;
     }
     return state.staff[0]?.id ?? DEFAULT_STAFF_ID;
-  }, [state.staff, activeStaffIdState]);
+  }, [state.staff, session, activeStaffIdState]);
 
   const activeTenantId = useMemo(() => {
-    if (state.tenants.some((t) => t.id === activeTenantIdState)) {
-      return activeTenantIdState;
+    const preferred =
+      session?.role === 'tenant' && session.tenantId
+        ? session.tenantId
+        : activeTenantIdState;
+    if (state.tenants.some((t) => t.id === preferred)) {
+      return preferred;
     }
     return (
       state.tenants.find((t) => t.status === 'active')?.id ??
       state.tenants[0]?.id ??
       DEFAULT_TENANT_ID
     );
-  }, [state.tenants, activeTenantIdState]);
+  }, [state.tenants, session, activeTenantIdState]);
 
   const metrics = useMemo(
     () => selectDashboardMetrics(state, scope),
@@ -420,6 +450,38 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     window.URL.revokeObjectURL(url);
   }, [state]);
 
+  const signIn = useCallback((username: string, password: string): SignInResult => {
+    const nextSession = authenticateUser(username, password);
+    if (!nextSession) {
+      return { ok: false, error: 'Invalid username or password.' };
+    }
+    setSession(nextSession);
+    setScope('all');
+    setActiveSheet(null);
+    if (nextSession.staffId) setActiveStaffIdState(nextSession.staffId);
+    if (nextSession.tenantId) setActiveTenantIdState(nextSession.tenantId);
+    try {
+      window.localStorage.setItem(AUTH_KEY, JSON.stringify(nextSession));
+    } catch {
+      // Ignore storage errors
+    }
+    return {
+      ok: true,
+      session: nextSession,
+      homeRoute: getRoleHomeRoute(nextSession.role),
+    };
+  }, []);
+
+  const signOut = useCallback(() => {
+    setSession(null);
+    setActiveSheet(null);
+    try {
+      window.localStorage.removeItem(AUTH_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const touchSync = useCallback(() => {
     dispatch({ type: 'TOUCH_SYNC' });
   }, []);
@@ -432,13 +494,17 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     }
     dispatch({ type: 'RESET_DEMO_DATA' });
     setScope('all');
-    setActiveStaffIdState(DEFAULT_STAFF_ID);
-    setActiveTenantIdState(DEFAULT_TENANT_ID);
+    setActiveStaffIdState(session?.staffId ?? DEFAULT_STAFF_ID);
+    setActiveTenantIdState(session?.tenantId ?? DEFAULT_TENANT_ID);
     setActiveSheet(null);
-  }, []);
+  }, [session]);
 
   const value = useMemo<DwellioContextValue>(
     () => ({
+      session,
+      authReady: hydrated,
+      signIn,
+      signOut,
       state,
       metrics,
       financialMetrics,
@@ -493,6 +559,10 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       resetDemoData,
     }),
     [
+      session,
+      hydrated,
+      signIn,
+      signOut,
       state,
       metrics,
       financialMetrics,

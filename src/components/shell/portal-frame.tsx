@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
-  ArrowLeftRight,
   Lock,
+  LogOut,
   Menu,
   Monitor,
   Moon,
@@ -98,8 +98,14 @@ export function PortalFrame({
   children,
 }: PortalFrameProps) {
   const pathname = usePathname();
-  const { theme, setTheme, resetDemoData } = useDwellio();
+  const router = useRouter();
+  const { session, signOut, theme, setTheme, resetDemoData } = useDwellio();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const handleSignOut = () => {
+    signOut();
+    router.replace('/login');
+  };
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -219,13 +225,27 @@ export function PortalFrame({
 
       {/* Footer Utilities */}
       <div className="shrink-0 border-t border-[var(--border-separator)] px-3 py-3 space-y-2">
-        <Link
-          href="/"
-          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors"
-        >
-          <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--tint-blue-text)]" strokeWidth={1.75} />
-          <span>Switch Portal</span>
-        </Link>
+        {session && (
+          <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--border-separator)] bg-[var(--bg-surface)] px-2.5 py-2">
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium text-[var(--text-primary)] truncate">
+                {session.displayName}
+              </div>
+              <div className="text-[12px] text-[var(--text-secondary)] truncate">
+                @{session.username}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Sign out"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface-secondary)] px-2 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        )}
 
         <div
           role="group"

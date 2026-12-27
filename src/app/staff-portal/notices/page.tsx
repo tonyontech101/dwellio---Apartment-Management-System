@@ -67,8 +67,8 @@ export default function StaffNoticesPage() {
           </div>
           <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
             Your role ({staff.role}) does not have Send Notifications
-            permission. Switch staff accounts in the sidebar or ask the Property
-            Owner to grant access.
+            permission. Sign out to log in with an authorized account or ask the
+            Property Owner to grant access.
           </p>
           <div className="pt-1">
             <Link
