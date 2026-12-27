@@ -1,0 +1,427 @@
+import type {
+  DwellioState,
+  PaymentMethod,
+  Property,
+  RentInvoice,
+  Tenant,
+  TenantConcern,
+  Transaction,
+  Unit,
+} from './types';
+
+export const REFERENCE_DATE = '2026-12-27';
+export const CURRENT_BILLING_MONTH = '2026-12';
+export const CURRENT_YEAR = '2026';
+
+const PAYMENT_METHODS: PaymentMethod[] = [
+  'GCash',
+  'BDO Transfer',
+  'BPI Transfer',
+  'Maya',
+  'Cash',
+];
+
+const PROPERTIES: Property[] = [
+  {
+    id: 'prop-acacia',
+    name: 'Acacia Residences',
+    shortName: 'Acacia',
+    address: '142 Leviste St., Salcedo Village',
+    city: 'Makati',
+    floors: 3,
+  },
+  {
+    id: 'prop-solana',
+    name: 'Solana Heights',
+    shortName: 'Solana',
+    address: '88 Shaw Blvd., Ortigas Center',
+    city: 'Mandaluyong',
+    floors: 3,
+  },
+  {
+    id: 'prop-mabini',
+    name: 'Mabini Lofts',
+    shortName: 'Mabini',
+    address: '214 Scout Rallos St., Tomas Morato',
+    city: 'Quezon City',
+    floors: 2,
+  },
+];
+
+const UNITS: Unit[] = [
+  // Acacia Residences — 14 units (13 occupied, 1 vacant)
+  { id: 'unit-ac-101', propertyId: 'prop-acacia', code: '101', floor: 1, type: 'Studio', monthlyRent: 16500, status: 'occupied' },
+  { id: 'unit-ac-102', propertyId: 'prop-acacia', code: '102', floor: 1, type: 'Studio', monthlyRent: 17000, status: 'occupied' },
+  { id: 'unit-ac-103', propertyId: 'prop-acacia', code: '103', floor: 1, type: '1BR', monthlyRent: 21500, status: 'occupied' },
+  { id: 'unit-ac-104', propertyId: 'prop-acacia', code: '104', floor: 1, type: '1BR', monthlyRent: 22000, status: 'occupied' },
+  { id: 'unit-ac-105', propertyId: 'prop-acacia', code: '105', floor: 1, type: '2BR', monthlyRent: 27500, status: 'occupied' },
+  { id: 'unit-ac-201', propertyId: 'prop-acacia', code: '201', floor: 2, type: 'Studio', monthlyRent: 17500, status: 'occupied' },
+  { id: 'unit-ac-202', propertyId: 'prop-acacia', code: '202', floor: 2, type: '1BR', monthlyRent: 22500, status: 'occupied' },
+  { id: 'unit-ac-203', propertyId: 'prop-acacia', code: '203', floor: 2, type: '1BR', monthlyRent: 23000, status: 'occupied' },
+  { id: 'unit-ac-204', propertyId: 'prop-acacia', code: '204', floor: 2, type: '2BR', monthlyRent: 28000, status: 'occupied' },
+  { id: 'unit-ac-205', propertyId: 'prop-acacia', code: '205', floor: 2, type: '1BR', monthlyRent: 22000, status: 'occupied' },
+  { id: 'unit-ac-301', propertyId: 'prop-acacia', code: '301', floor: 3, type: 'Studio', monthlyRent: 18000, status: 'occupied' },
+  { id: 'unit-ac-302', propertyId: 'prop-acacia', code: '302', floor: 3, type: '1BR', monthlyRent: 23500, status: 'occupied' },
+  { id: 'unit-ac-303', propertyId: 'prop-acacia', code: '303', floor: 3, type: '2BR', monthlyRent: 28000, status: 'occupied' },
+  { id: 'unit-ac-304', propertyId: 'prop-acacia', code: '304', floor: 3, type: '1BR', monthlyRent: 22500, status: 'vacant' },
+
+  // Solana Heights — 12 units (10 occupied, 1 vacant, 1 maintenance)
+  { id: 'unit-so-101', propertyId: 'prop-solana', code: '101', floor: 1, type: 'Studio', monthlyRent: 14000, status: 'occupied' },
+  { id: 'unit-so-102', propertyId: 'prop-solana', code: '102', floor: 1, type: 'Studio', monthlyRent: 14500, status: 'occupied' },
+  { id: 'unit-so-103', propertyId: 'prop-solana', code: '103', floor: 1, type: '1BR', monthlyRent: 18500, status: 'occupied' },
+  { id: 'unit-so-104', propertyId: 'prop-solana', code: '104', floor: 1, type: '1BR', monthlyRent: 19000, status: 'occupied' },
+  { id: 'unit-so-201', propertyId: 'prop-solana', code: '201', floor: 2, type: 'Studio', monthlyRent: 15000, status: 'occupied' },
+  { id: 'unit-so-202', propertyId: 'prop-solana', code: '202', floor: 2, type: '1BR', monthlyRent: 19500, status: 'occupied' },
+  { id: 'unit-so-203', propertyId: 'prop-solana', code: '203', floor: 2, type: '1BR', monthlyRent: 19000, status: 'vacant' },
+  { id: 'unit-so-204', propertyId: 'prop-solana', code: '204', floor: 2, type: '2BR', monthlyRent: 24000, status: 'occupied' },
+  { id: 'unit-so-301', propertyId: 'prop-solana', code: '301', floor: 3, type: 'Studio', monthlyRent: 15500, status: 'occupied' },
+  { id: 'unit-so-302', propertyId: 'prop-solana', code: '302', floor: 3, type: '1BR', monthlyRent: 19500, status: 'maintenance' },
+  { id: 'unit-so-303', propertyId: 'prop-solana', code: '303', floor: 3, type: '2BR', monthlyRent: 23500, status: 'occupied' },
+  { id: 'unit-so-304', propertyId: 'prop-solana', code: '304', floor: 3, type: '1BR', monthlyRent: 20000, status: 'occupied' },
+
+  // Mabini Lofts — 10 units (9 occupied, 1 vacant)
+  { id: 'unit-ma-101', propertyId: 'prop-mabini', code: '101', floor: 1, type: 'Studio', monthlyRent: 12000, status: 'occupied' },
+  { id: 'unit-ma-102', propertyId: 'prop-mabini', code: '102', floor: 1, type: 'Studio', monthlyRent: 12500, status: 'occupied' },
+  { id: 'unit-ma-103', propertyId: 'prop-mabini', code: '103', floor: 1, type: '1BR', monthlyRent: 15500, status: 'occupied' },
+  { id: 'unit-ma-104', propertyId: 'prop-mabini', code: '104', floor: 1, type: '1BR', monthlyRent: 16000, status: 'occupied' },
+  { id: 'unit-ma-105', propertyId: 'prop-mabini', code: '105', floor: 1, type: '2BR', monthlyRent: 19500, status: 'occupied' },
+  { id: 'unit-ma-201', propertyId: 'prop-mabini', code: '201', floor: 2, type: 'Studio', monthlyRent: 12500, status: 'occupied' },
+  { id: 'unit-ma-202', propertyId: 'prop-mabini', code: '202', floor: 2, type: '1BR', monthlyRent: 16000, status: 'occupied' },
+  { id: 'unit-ma-203', propertyId: 'prop-mabini', code: '203', floor: 2, type: '1BR', monthlyRent: 16500, status: 'occupied' },
+  { id: 'unit-ma-204', propertyId: 'prop-mabini', code: '204', floor: 2, type: '2BR', monthlyRent: 19000, status: 'occupied' },
+  { id: 'unit-ma-205', propertyId: 'prop-mabini', code: '205', floor: 2, type: 'Studio', monthlyRent: 12500, status: 'vacant' },
+];
+
+interface TenantSeedSpec {
+  unitId: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  leaseStart: string;
+  leaseEnd: string;
+  rentDueDay: number;
+  startMonthIndex: number; // 1..12 in 2026 when active billing began
+}
+
+const TENANT_SPECS: TenantSeedSpec[] = [
+  // Acacia (13)
+  { unitId: 'unit-ac-101', fullName: 'Camille Santos', phone: '+63 917 412 8801', email: 'camille.santos@mail.ph', leaseStart: '2025-07-01', leaseEnd: '2027-06-30', rentDueDay: 1, startMonthIndex: 1 },
+  { unitId: 'unit-ac-102', fullName: 'Miguel Reyes', phone: '+63 917 503 1142', email: 'miguel.reyes@mail.ph', leaseStart: '2025-09-01', leaseEnd: '2027-08-31', rentDueDay: 5, startMonthIndex: 1 },
+  { unitId: 'unit-ac-103', fullName: 'Paolo Bautista', phone: '+63 918 620 4419', email: 'paolo.bautista@mail.ph', leaseStart: '2025-11-28', leaseEnd: '2027-11-27', rentDueDay: 28, startMonthIndex: 1 },
+  { unitId: 'unit-ac-104', fullName: 'Andrea Mercado', phone: '+63 917 781 3025', email: 'andrea.mercado@mail.ph', leaseStart: '2025-05-10', leaseEnd: '2027-05-09', rentDueDay: 10, startMonthIndex: 1 },
+  { unitId: 'unit-ac-105', fullName: 'Gabriel Lim', phone: '+63 917 892 7734', email: 'gabriel.lim@mail.ph', leaseStart: '2025-08-02', leaseEnd: '2027-08-01', rentDueDay: 2, startMonthIndex: 1 },
+  { unitId: 'unit-ac-201', fullName: 'Sofia Aquino', phone: '+63 995 314 6620', email: 'sofia.aquino@mail.ph', leaseStart: '2025-10-08', leaseEnd: '2027-10-07', rentDueDay: 8, startMonthIndex: 1 },
+  { unitId: 'unit-ac-202', fullName: 'Nathaniel Cruz', phone: '+63 917 245 9910', email: 'nathaniel.cruz@mail.ph', leaseStart: '2025-06-12', leaseEnd: '2027-06-11', rentDueDay: 12, startMonthIndex: 1 },
+  { unitId: 'unit-ac-203', fullName: 'Isabella Navarro', phone: '+63 918 410 5523', email: 'isabella.navarro@mail.ph', leaseStart: '2025-04-15', leaseEnd: '2027-04-14', rentDueDay: 15, startMonthIndex: 1 },
+  { unitId: 'unit-ac-204', fullName: 'Marco Villanueva', phone: '+63 917 618 2204', email: 'marco.villanueva@mail.ph', leaseStart: '2025-09-15', leaseEnd: '2027-09-14', rentDueDay: 15, startMonthIndex: 1 },
+  { unitId: 'unit-ac-205', fullName: 'Denise Tan', phone: '+63 917 309 8145', email: 'denise.tan@mail.ph', leaseStart: '2026-03-01', leaseEnd: '2027-02-28', rentDueDay: 14, startMonthIndex: 3 },
+  { unitId: 'unit-ac-301', fullName: 'Clarisse Mendoza', phone: '+63 995 724 1189', email: 'clarisse.mendoza@mail.ph', leaseStart: '2025-12-18', leaseEnd: '2027-12-17', rentDueDay: 18, startMonthIndex: 1 },
+  { unitId: 'unit-ac-302', fullName: 'Lorenzo Ramos', phone: '+63 917 552 4098', email: 'lorenzo.ramos@mail.ph', leaseStart: '2025-10-20', leaseEnd: '2027-10-19', rentDueDay: 20, startMonthIndex: 1 },
+  { unitId: 'unit-ac-303', fullName: 'Patricia Uy', phone: '+63 917 834 6120', email: 'patricia.uy@mail.ph', leaseStart: '2026-06-01', leaseEnd: '2027-05-31', rentDueDay: 10, startMonthIndex: 6 },
+
+  // Solana (10)
+  { unitId: 'unit-so-101', fullName: 'Carlo Dizon', phone: '+63 917 440 2318', email: 'carlo.dizon@mail.ph', leaseStart: '2025-08-03', leaseEnd: '2027-08-02', rentDueDay: 3, startMonthIndex: 1 },
+  { unitId: 'unit-so-102', fullName: 'Hannah Salazar', phone: '+63 918 712 9044', email: 'hannah.salazar@mail.ph', leaseStart: '2025-09-07', leaseEnd: '2027-09-06', rentDueDay: 7, startMonthIndex: 1 },
+  { unitId: 'unit-so-103', fullName: 'Adrian Velasco', phone: '+63 917 690 3311', email: 'adrian.velasco@mail.ph', leaseStart: '2025-11-11', leaseEnd: '2027-11-10', rentDueDay: 11, startMonthIndex: 1 },
+  { unitId: 'unit-so-104', fullName: 'Bianca Ocampo', phone: '+63 995 812 4507', email: 'bianca.ocampo@mail.ph', leaseStart: '2025-06-29', leaseEnd: '2027-06-28', rentDueDay: 29, startMonthIndex: 1 },
+  { unitId: 'unit-so-201', fullName: 'Kenneth Chua', phone: '+63 917 204 7761', email: 'kenneth.chua@mail.ph', leaseStart: '2025-07-16', leaseEnd: '2027-07-15', rentDueDay: 16, startMonthIndex: 1 },
+  { unitId: 'unit-so-202', fullName: 'Mikaela Flores', phone: '+63 917 918 5320', email: 'mikaela.flores@mail.ph', leaseStart: '2026-04-01', leaseEnd: '2027-03-31', rentDueDay: 12, startMonthIndex: 4 },
+  { unitId: 'unit-so-204', fullName: 'Rafael Pascual', phone: '+63 918 334 6890', email: 'rafael.pascual@mail.ph', leaseStart: '2025-10-20', leaseEnd: '2027-10-19', rentDueDay: 20, startMonthIndex: 1 },
+  { unitId: 'unit-so-301', fullName: 'Jessa De Leon', phone: '+63 917 511 0823', email: 'jessa.deleon@mail.ph', leaseStart: '2025-08-19', leaseEnd: '2027-08-18', rentDueDay: 19, startMonthIndex: 1 },
+  { unitId: 'unit-so-303', fullName: 'Enrique Castillo', phone: '+63 917 773 1904', email: 'enrique.castillo@mail.ph', leaseStart: '2025-05-05', leaseEnd: '2027-05-04', rentDueDay: 5, startMonthIndex: 1 },
+  { unitId: 'unit-so-304', fullName: 'Bea Alcantara', phone: '+63 995 604 2817', email: 'bea.alcantara@mail.ph', leaseStart: '2026-08-01', leaseEnd: '2027-07-31', rentDueDay: 18, startMonthIndex: 8 },
+
+  // Mabini (9)
+  { unitId: 'unit-ma-101', fullName: 'Daniel Tolentino', phone: '+63 917 325 6012', email: 'daniel.tolentino@mail.ph', leaseStart: '2025-07-04', leaseEnd: '2027-07-03', rentDueDay: 4, startMonthIndex: 1 },
+  { unitId: 'unit-ma-102', fullName: 'Katrina Gomez', phone: '+63 918 549 1726', email: 'katrina.gomez@mail.ph', leaseStart: '2025-09-09', leaseEnd: '2027-09-08', rentDueDay: 9, startMonthIndex: 1 },
+  { unitId: 'unit-ma-103', fullName: 'Joshua Mariano', phone: '+63 917 613 8490', email: 'joshua.mariano@mail.ph', leaseStart: '2025-10-14', leaseEnd: '2027-10-13', rentDueDay: 14, startMonthIndex: 1 },
+  { unitId: 'unit-ma-104', fullName: 'Aileen Corpuz', phone: '+63 995 401 3392', email: 'aileen.corpuz@mail.ph', leaseStart: '2025-06-17', leaseEnd: '2027-06-16', rentDueDay: 17, startMonthIndex: 1 },
+  { unitId: 'unit-ma-105', fullName: 'Trisha Evangelista', phone: '+63 917 889 4521', email: 'trisha.evangelista@mail.ph', leaseStart: '2025-11-22', leaseEnd: '2027-11-21', rentDueDay: 22, startMonthIndex: 1 },
+  { unitId: 'unit-ma-201', fullName: 'Vincent Robles', phone: '+63 917 294 7150', email: 'vincent.robles@mail.ph', leaseStart: '2025-08-21', leaseEnd: '2027-08-20', rentDueDay: 21, startMonthIndex: 1 },
+  { unitId: 'unit-ma-202', fullName: 'Rica Morales', phone: '+63 918 662 9415', email: 'rica.morales@mail.ph', leaseStart: '2026-02-01', leaseEnd: '2027-01-31', rentDueDay: 15, startMonthIndex: 2 },
+  { unitId: 'unit-ma-203', fullName: 'Jerome Soriano', phone: '+63 917 487 1039', email: 'jerome.soriano@mail.ph', leaseStart: '2025-12-30', leaseEnd: '2027-12-29', rentDueDay: 30, startMonthIndex: 1 },
+  { unitId: 'unit-ma-204', fullName: 'Lianne Cabrera', phone: '+63 995 519 8840', email: 'lianne.cabrera@mail.ph', leaseStart: '2026-09-01', leaseEnd: '2027-08-31', rentDueDay: 24, startMonthIndex: 9 },
+];
+
+const DEC_OVERDUE_UNITS = new Map<string, { dueDay: number; partialPaid: number }>([
+  ['unit-ac-204', { dueDay: 15, partialPaid: 14000 }],
+  ['unit-ac-301', { dueDay: 18, partialPaid: 0 }],
+  ['unit-so-204', { dueDay: 20, partialPaid: 0 }],
+  ['unit-ma-105', { dueDay: 22, partialPaid: 0 }],
+]);
+
+const DEC_PENDING_UNITS = new Map<string, number>([
+  ['unit-ac-103', 28],
+  ['unit-so-104', 29],
+  ['unit-ma-203', 30],
+]);
+
+const JAN_UPCOMING_UNITS: Array<{ unitId: string; dueDate: string }> = [
+  { unitId: 'unit-ac-101', dueDate: '2027-01-01' },
+  { unitId: 'unit-ac-105', dueDate: '2027-01-02' },
+  { unitId: 'unit-so-101', dueDate: '2027-01-03' },
+  { unitId: 'unit-ma-101', dueDate: '2027-01-04' },
+  { unitId: 'unit-so-303', dueDate: '2027-01-05' },
+];
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function createSeedState(): DwellioState {
+  const unitById = new Map(UNITS.map((u) => [u.id, u]));
+
+  const tenants: Tenant[] = TENANT_SPECS.map((spec, idx) => {
+    const unit = unitById.get(spec.unitId)!;
+    return {
+      id: `ten-${pad2(idx + 1)}`,
+      propertyId: unit.propertyId,
+      unitId: unit.id,
+      fullName: spec.fullName,
+      phone: spec.phone,
+      email: spec.email,
+      leaseStart: spec.leaseStart,
+      leaseEnd: spec.leaseEnd,
+      rentDueDay: spec.rentDueDay,
+    };
+  });
+
+  const tenantByUnitId = new Map(tenants.map((t) => [t.unitId, t]));
+  const invoices: RentInvoice[] = [];
+  const transactions: Transaction[] = [];
+  let txCounter = 1001;
+
+  // 1. Historical months: 2026-01 through 2026-11 (100% settled for active leases that month)
+  for (let month = 1; month <= 11; month++) {
+    const billingMonth = `2026-${pad2(month)}`;
+    const maxDay = month === 2 ? 28 : 30;
+
+    TENANT_SPECS.forEach((spec, idx) => {
+      if (month < spec.startMonthIndex) return;
+      const unit = unitById.get(spec.unitId)!;
+      const tenant = tenantByUnitId.get(spec.unitId)!;
+      const dueDay = Math.min(spec.rentDueDay, maxDay);
+      const dueDate = `${billingMonth}-${pad2(dueDay)}`;
+      const invoiceId = `inv-${billingMonth}-${unit.id}`;
+
+      invoices.push({
+        id: invoiceId,
+        propertyId: unit.propertyId,
+        unitId: unit.id,
+        tenantId: tenant.id,
+        billingMonth,
+        dueDate,
+        amountDue: unit.monthlyRent,
+        amountPaid: unit.monthlyRent,
+      });
+
+      const method = PAYMENT_METHODS[(idx + month) % PAYMENT_METHODS.length];
+      const payDay = Math.max(1, Math.min(dueDay, maxDay));
+      const hour = 9 + ((idx + month) % 9);
+      const min = (idx * 7 + month * 11) % 60;
+      transactions.push({
+        id: `tx-${txCounter}`,
+        invoiceId,
+        propertyId: unit.propertyId,
+        unitId: unit.id,
+        tenantId: tenant.id,
+        paidAt: `${billingMonth}-${pad2(payDay)}T${pad2(hour)}:${pad2(min)}:00+08:00`,
+        amount: unit.monthlyRent,
+        method,
+        referenceNo: `DW-${billingMonth.replace('-', '')}-${txCounter}`,
+      });
+      txCounter++;
+    });
+  }
+
+  // 2. Active billing month: 2026-12
+  const recentPayTimestamps: Record<string, string> = {
+    'unit-ac-303': '2026-12-26T16:42:00+08:00',
+    'unit-ma-204': '2026-12-26T11:18:00+08:00',
+    'unit-so-304': '2026-12-25T15:05:00+08:00',
+    'unit-ac-302': '2026-12-24T10:34:00+08:00',
+    'unit-so-301': '2026-12-23T14:22:00+08:00',
+    'unit-ma-201': '2026-12-22T09:50:00+08:00',
+  };
+
+  TENANT_SPECS.forEach((spec, idx) => {
+    const unit = unitById.get(spec.unitId)!;
+    const tenant = tenantByUnitId.get(spec.unitId)!;
+    const overdueCfg = DEC_OVERDUE_UNITS.get(unit.id);
+    const pendingDay = DEC_PENDING_UNITS.get(unit.id);
+
+    const dueDay = overdueCfg?.dueDay ?? pendingDay ?? Math.min(spec.rentDueDay, 25);
+    const dueDate = `${CURRENT_BILLING_MONTH}-${pad2(dueDay)}`;
+    const invoiceId = `inv-${CURRENT_BILLING_MONTH}-${unit.id}`;
+
+    let amountPaid = unit.monthlyRent;
+    if (overdueCfg) {
+      amountPaid = overdueCfg.partialPaid;
+    } else if (pendingDay !== undefined) {
+      amountPaid = 0;
+    }
+
+    invoices.push({
+      id: invoiceId,
+      propertyId: unit.propertyId,
+      unitId: unit.id,
+      tenantId: tenant.id,
+      billingMonth: CURRENT_BILLING_MONTH,
+      dueDate,
+      amountDue: unit.monthlyRent,
+      amountPaid,
+    });
+
+    if (amountPaid > 0) {
+      const method = PAYMENT_METHODS[(idx + 12) % PAYMENT_METHODS.length];
+      const paidAt =
+        overdueCfg
+          ? '2026-12-18T13:15:00+08:00'
+          : recentPayTimestamps[unit.id] ??
+            `2026-12-${pad2(Math.min(dueDay, 21))}T${pad2(9 + (idx % 8))}:${pad2((idx * 13) % 60)}:00+08:00`;
+
+      transactions.push({
+        id: `tx-${txCounter}`,
+        invoiceId,
+        propertyId: unit.propertyId,
+        unitId: unit.id,
+        tenantId: tenant.id,
+        paidAt,
+        amount: amountPaid,
+        method,
+        referenceNo: `DW-202612-${txCounter}`,
+        note: overdueCfg ? 'Partial payment; balance promised by Dec 29' : undefined,
+      });
+      txCounter++;
+    }
+  });
+
+  // 3. Early next-cycle upcoming bills (2027-01, due Jan 1–5)
+  JAN_UPCOMING_UNITS.forEach(({ unitId, dueDate }) => {
+    const unit = unitById.get(unitId)!;
+    const tenant = tenantByUnitId.get(unitId)!;
+    invoices.push({
+      id: `inv-2027-01-${unit.id}`,
+      propertyId: unit.propertyId,
+      unitId: unit.id,
+      tenantId: tenant.id,
+      billingMonth: '2027-01',
+      dueDate,
+      amountDue: unit.monthlyRent,
+      amountPaid: 0,
+    });
+  });
+
+  // 4. Tenant concerns (7 realistic issues: 3 open, 2 in_progress, 2 resolved)
+  const concerns: TenantConcern[] = [
+    {
+      id: 'con-01',
+      propertyId: 'prop-acacia',
+      unitId: 'unit-ac-202',
+      tenantId: tenantByUnitId.get('unit-ac-202')!.id,
+      title: 'Split-type aircon indoor drain leaking',
+      description: 'Water dripping steadily onto the study desk whenever the bedroom AC runs longer than two hours.',
+      category: 'Aircon',
+      priority: 'urgent',
+      status: 'open',
+      createdAt: '2026-12-27T08:40:00+08:00',
+      updatedAt: '2026-12-27T08:40:00+08:00',
+      ownerNote: '',
+    },
+    {
+      id: 'con-02',
+      propertyId: 'prop-solana',
+      unitId: 'unit-so-103',
+      tenantId: tenantByUnitId.get('unit-so-103')!.id,
+      title: 'Bathroom sink P-trap slow leak',
+      description: 'Moisture pooling inside the vanity cabinet beneath the lavatory drain joint.',
+      category: 'Plumbing',
+      priority: 'normal',
+      status: 'open',
+      createdAt: '2026-12-26T15:10:00+08:00',
+      updatedAt: '2026-12-26T15:10:00+08:00',
+      ownerNote: '',
+    },
+    {
+      id: 'con-03',
+      propertyId: 'prop-mabini',
+      unitId: 'unit-ma-201',
+      tenantId: tenantByUnitId.get('unit-ma-201')!.id,
+      title: '2nd floor hallway sensor light delayed',
+      description: 'Corridor LED outside Unit 201 flickers before turning on in the evening.',
+      category: 'Electrical',
+      priority: 'low',
+      status: 'open',
+      createdAt: '2026-12-25T19:30:00+08:00',
+      updatedAt: '2026-12-25T19:30:00+08:00',
+      ownerNote: '',
+    },
+    {
+      id: 'con-04',
+      propertyId: 'prop-solana',
+      unitId: 'unit-so-304',
+      tenantId: tenantByUnitId.get('unit-so-304')!.id,
+      title: 'Kitchen outlet breaker trips under load',
+      description: 'Breaker trips when induction cooker and microwave operate at the same time.',
+      category: 'Electrical',
+      priority: 'normal',
+      status: 'in_progress',
+      createdAt: '2026-12-24T11:20:00+08:00',
+      updatedAt: '2026-12-26T09:00:00+08:00',
+      ownerNote: 'Licensed electrician scheduled for Dec 28 morning inspection.',
+    },
+    {
+      id: 'con-05',
+      propertyId: 'prop-acacia',
+      unitId: 'unit-ac-104',
+      tenantId: tenantByUnitId.get('unit-ac-104')!.id,
+      title: 'Balcony sliding door latch alignment',
+      description: 'Latch requires lifting the door frame slightly to lock cleanly.',
+      category: 'Security',
+      priority: 'normal',
+      status: 'in_progress',
+      createdAt: '2026-12-23T14:05:00+08:00',
+      updatedAt: '2026-12-25T16:40:00+08:00',
+      ownerNote: 'Replacement roller assembly ordered from building hardware supplier.',
+    },
+    {
+      id: 'con-06',
+      propertyId: 'prop-acacia',
+      unitId: 'unit-ac-102',
+      tenantId: tenantByUnitId.get('unit-ac-102')!.id,
+      title: 'Basement parking RFID sticker replacement',
+      description: 'Windshield RFID tag peeled after tint replacement and stopped registering at the gate.',
+      category: 'Security',
+      priority: 'normal',
+      status: 'resolved',
+      createdAt: '2026-12-20T10:15:00+08:00',
+      updatedAt: '2026-12-22T17:00:00+08:00',
+      ownerNote: 'Issued new RFID tag #AC-219 and tested entry barrier.',
+    },
+    {
+      id: 'con-07',
+      propertyId: 'prop-mabini',
+      unitId: 'unit-ma-103',
+      tenantId: tenantByUnitId.get('unit-ma-103')!.id,
+      title: 'Shower heater pressure valve check',
+      description: 'Water pressure dropped noticeably during morning peak hours.',
+      category: 'Plumbing',
+      priority: 'low',
+      status: 'resolved',
+      createdAt: '2026-12-18T08:50:00+08:00',
+      updatedAt: '2026-12-19T14:30:00+08:00',
+      ownerNote: 'Cleaned inlet strainer screen; normal flow restored.',
+    },
+  ];
+
+  return {
+    referenceDate: REFERENCE_DATE,
+    lastUpdatedAt: '2026-12-27T14:30:00+08:00',
+    properties: PROPERTIES.map((p) => ({ ...p })),
+    units: UNITS.map((u) => ({ ...u })),
+    tenants,
+    invoices,
+    transactions,
+    concerns,
+  };
+}
