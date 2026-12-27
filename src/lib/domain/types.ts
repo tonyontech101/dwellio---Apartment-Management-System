@@ -24,6 +24,44 @@ export type ConcernCategory =
 export type ConcernPriority = 'urgent' | 'normal' | 'low';
 export type ConcernStatus = 'open' | 'in_progress' | 'resolved';
 
+export type TenantStatus = 'active' | 'past';
+
+export type ExpenseCategory =
+  | 'Utilities'
+  | 'Maintenance'
+  | 'Staff Payroll'
+  | 'Property Tax'
+  | 'Insurance'
+  | 'Supplies'
+  | 'Other';
+
+export type NotificationType =
+  | 'rent_reminder'
+  | 'overdue_alert'
+  | 'payment_confirmation'
+  | 'announcement';
+
+export type NotificationChannel = 'In-App' | 'SMS' | 'Email';
+
+export type StaffRole =
+  | 'Property Manager'
+  | 'Billing Clerk'
+  | 'Caretaker'
+  | 'Maintenance Tech';
+
+export type SubscriptionPlanId = 'free' | 'starter' | 'professional' | 'business';
+
+export type ActivityCategory =
+  | 'Payment'
+  | 'Billing'
+  | 'Property'
+  | 'Tenant'
+  | 'Expense'
+  | 'Concern'
+  | 'Notification'
+  | 'Staff'
+  | 'Subscription';
+
 export interface Property {
   id: PropertyId;
   name: string;
@@ -53,6 +91,10 @@ export interface Tenant {
   leaseStart: string; // YYYY-MM-DD
   leaseEnd: string;   // YYYY-MM-DD
   rentDueDay: number; // 1..30
+  depositAmount: number;
+  agreementNotes?: string;
+  status: TenantStatus;
+  movedOutAt?: string;
 }
 
 export interface RentInvoice {
@@ -94,6 +136,77 @@ export interface TenantConcern {
   ownerNote: string;
 }
 
+export interface Expense {
+  id: string;
+  propertyId: PropertyId | 'portfolio';
+  category: ExpenseCategory;
+  title: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  vendor: string;
+  note?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  propertyId: PropertyId | 'all';
+  type: NotificationType;
+  title: string;
+  message: string;
+  recipientLabel: string;
+  channel: NotificationChannel;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface StaffPermissions {
+  manageProperties: boolean;
+  manageTenants: boolean;
+  recordPayments: boolean;
+  manageExpenses: boolean;
+  resolveConcerns: boolean;
+  sendNotifications: boolean;
+}
+
+export interface StaffMember {
+  id: string;
+  fullName: string;
+  role: StaffRole;
+  email: string;
+  phone: string;
+  assignedPropertyIds: PropertyId[];
+  status: 'active' | 'inactive';
+  permissions: StaffPermissions;
+  joinedAt: string; // YYYY-MM-DD
+}
+
+export interface SubscriptionPlan {
+  id: SubscriptionPlanId;
+  name: string;
+  monthlyPrice: number;
+  maxTenants: number;
+  tagline: string;
+  features: string[];
+}
+
+export interface SubscriptionState {
+  planId: SubscriptionPlanId;
+  status: 'active' | 'past_due';
+  startedAt: string;
+  renewsAt: string;
+  billingCycle: 'monthly';
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  category: ActivityCategory;
+  action: string;
+  detail: string;
+  propertyId?: PropertyId | 'all';
+}
+
 export interface DwellioState {
   referenceDate: string; // YYYY-MM-DD
   lastUpdatedAt: string; // ISO string
@@ -103,6 +216,11 @@ export interface DwellioState {
   invoices: RentInvoice[];
   transactions: Transaction[];
   concerns: TenantConcern[];
+  expenses: Expense[];
+  notifications: NotificationItem[];
+  staff: StaffMember[];
+  subscription: SubscriptionState;
+  activityLogs: ActivityLogEntry[];
 }
 
 export interface RecordPaymentPayload {
@@ -134,11 +252,134 @@ export interface UpdateUnitStatusPayload {
   status: UnitStatus;
 }
 
+export interface AddPropertyPayload {
+  name: string;
+  shortName: string;
+  address: string;
+  city: string;
+  floors: number;
+}
+
+export interface UpdatePropertyPayload {
+  propertyId: PropertyId;
+  name: string;
+  shortName: string;
+  address: string;
+  city: string;
+  floors: number;
+}
+
+export interface AddUnitPayload {
+  propertyId: PropertyId;
+  code: string;
+  floor: number;
+  type: UnitType;
+  monthlyRent: number;
+  status?: UnitStatus;
+}
+
+export interface UpdateUnitPayload {
+  unitId: string;
+  code: string;
+  floor: number;
+  type: UnitType;
+  monthlyRent: number;
+  status: UnitStatus;
+}
+
+export interface AddTenantPayload {
+  unitId: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  leaseStart: string;
+  leaseEnd: string;
+  rentDueDay: number;
+  depositAmount: number;
+  agreementNotes?: string;
+}
+
+export interface EndLeasePayload {
+  tenantId: string;
+}
+
+export interface GenerateBillsPayload {
+  billingMonth: string; // YYYY-MM
+  scope: PropertyScope;
+}
+
+export interface AddExpensePayload {
+  propertyId: PropertyId | 'portfolio';
+  category: ExpenseCategory;
+  title: string;
+  amount: number;
+  date: string;
+  vendor: string;
+  note?: string;
+}
+
+export interface DeleteExpensePayload {
+  expenseId: string;
+}
+
+export interface SendNotificationPayload {
+  propertyId: PropertyId | 'all';
+  type: NotificationType;
+  title: string;
+  message: string;
+  recipientLabel: string;
+  channel: NotificationChannel;
+}
+
+export interface SendOverdueAlertsPayload {
+  scope: PropertyScope;
+}
+
+export interface AddStaffPayload {
+  fullName: string;
+  role: StaffRole;
+  email: string;
+  phone: string;
+  assignedPropertyIds: PropertyId[];
+  permissions: StaffPermissions;
+}
+
+export interface UpdateStaffPayload {
+  staffId: string;
+  fullName: string;
+  role: StaffRole;
+  email: string;
+  phone: string;
+  assignedPropertyIds: PropertyId[];
+  status: 'active' | 'inactive';
+  permissions: StaffPermissions;
+}
+
+export interface ChangePlanPayload {
+  planId: SubscriptionPlanId;
+}
+
 export type DwellioAction =
   | { type: 'RECORD_PAYMENT'; payload: RecordPaymentPayload }
   | { type: 'UPDATE_CONCERN_STATUS'; payload: UpdateConcernPayload }
   | { type: 'ADD_CONCERN'; payload: AddConcernPayload }
   | { type: 'UPDATE_UNIT_STATUS'; payload: UpdateUnitStatusPayload }
+  | { type: 'ADD_PROPERTY'; payload: AddPropertyPayload }
+  | { type: 'UPDATE_PROPERTY'; payload: UpdatePropertyPayload }
+  | { type: 'ADD_UNIT'; payload: AddUnitPayload }
+  | { type: 'UPDATE_UNIT'; payload: UpdateUnitPayload }
+  | { type: 'ADD_TENANT'; payload: AddTenantPayload }
+  | { type: 'END_LEASE'; payload: EndLeasePayload }
+  | { type: 'GENERATE_BILLS'; payload: GenerateBillsPayload }
+  | { type: 'ADD_EXPENSE'; payload: AddExpensePayload }
+  | { type: 'DELETE_EXPENSE'; payload: DeleteExpensePayload }
+  | { type: 'SEND_NOTIFICATION'; payload: SendNotificationPayload }
+  | { type: 'SEND_OVERDUE_ALERTS'; payload: SendOverdueAlertsPayload }
+  | { type: 'MARK_NOTIFICATION_READ'; payload: { notificationId: string } }
+  | { type: 'MARK_ALL_NOTIFICATIONS_READ' }
+  | { type: 'ADD_STAFF'; payload: AddStaffPayload }
+  | { type: 'UPDATE_STAFF'; payload: UpdateStaffPayload }
+  | { type: 'CHANGE_PLAN'; payload: ChangePlanPayload }
   | { type: 'TOUCH_SYNC'; payload?: { at?: string } }
   | { type: 'RESET_DEMO_DATA' }
   | { type: 'HYDRATE_STATE'; payload: DwellioState };

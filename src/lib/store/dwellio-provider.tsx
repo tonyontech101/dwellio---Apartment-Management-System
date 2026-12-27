@@ -9,21 +9,41 @@ import React, {
   useReducer,
   useState,
 } from 'react';
+import {
+  selectFinancialMetrics,
+  type FinancialMetrics,
+} from '@/lib/domain/financial-metrics';
 import { selectDashboardMetrics, type DashboardMetrics } from '@/lib/domain/metrics';
+import { getPlanById } from '@/lib/domain/plans';
 import { dwellioReducer, parseStoredState } from '@/lib/domain/reducer';
 import { createSeedState } from '@/lib/domain/seed';
 import type {
   AddConcernPayload,
+  AddExpensePayload,
+  AddPropertyPayload,
+  AddStaffPayload,
+  AddTenantPayload,
+  AddUnitPayload,
+  ChangePlanPayload,
+  DeleteExpensePayload,
   DwellioState,
+  EndLeasePayload,
+  GenerateBillsPayload,
   PropertyScope,
   RecordPaymentPayload,
   RevenuePeriod,
+  SendNotificationPayload,
+  SendOverdueAlertsPayload,
+  SubscriptionPlan,
   ThemeMode,
   UpdateConcernPayload,
+  UpdatePropertyPayload,
+  UpdateStaffPayload,
+  UpdateUnitPayload,
   UpdateUnitStatusPayload,
 } from '@/lib/domain/types';
 
-const STORAGE_KEY = 'dwellio.store.v1';
+const STORAGE_KEY = 'dwellio.store.v2';
 const THEME_KEY = 'dwellio.theme.v1';
 
 export type ActiveSheet =
@@ -32,11 +52,23 @@ export type ActiveSheet =
   | { type: 'concern-inspector'; concernId: string }
   | { type: 'new-concern'; unitId?: string }
   | { type: 'transaction-receipt'; transactionId: string }
+  | { type: 'property-form'; propertyId?: string }
+  | { type: 'unit-form'; propertyId?: string; unitId?: string }
+  | { type: 'add-tenant'; unitId?: string }
+  | { type: 'tenant-inspector'; tenantId: string }
+  | { type: 'generate-bills' }
+  | { type: 'add-expense' }
+  | { type: 'send-notification' }
+  | { type: 'staff-form'; staffId?: string }
   | null;
 
 interface DwellioContextValue {
   state: DwellioState;
   metrics: DashboardMetrics;
+  financialMetrics: FinancialMetrics;
+  activePlan: SubscriptionPlan;
+  activeTenantsCount: number;
+  unreadNotificationsCount: number;
   scope: PropertyScope;
   setScope: (scope: PropertyScope) => void;
   period: RevenuePeriod;
@@ -50,6 +82,23 @@ interface DwellioContextValue {
   updateConcern: (payload: UpdateConcernPayload) => void;
   addConcern: (payload: AddConcernPayload) => void;
   updateUnitStatus: (payload: UpdateUnitStatusPayload) => void;
+  addProperty: (payload: AddPropertyPayload) => void;
+  updateProperty: (payload: UpdatePropertyPayload) => void;
+  addUnit: (payload: AddUnitPayload) => void;
+  updateUnit: (payload: UpdateUnitPayload) => void;
+  addTenant: (payload: AddTenantPayload) => void;
+  endLease: (payload: EndLeasePayload) => void;
+  generateBills: (payload: GenerateBillsPayload) => void;
+  addExpense: (payload: AddExpensePayload) => void;
+  deleteExpense: (payload: DeleteExpensePayload) => void;
+  sendNotification: (payload: SendNotificationPayload) => void;
+  sendOverdueAlerts: (payload: SendOverdueAlertsPayload) => void;
+  markNotificationRead: (notificationId: string) => void;
+  markAllNotificationsRead: () => void;
+  addStaff: (payload: AddStaffPayload) => void;
+  updateStaff: (payload: UpdateStaffPayload) => void;
+  changePlan: (payload: ChangePlanPayload) => void;
+  exportBackupJson: () => void;
   touchSync: () => void;
   resetDemoData: () => void;
 }
@@ -126,6 +175,29 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     [state, scope]
   );
 
+  const financialMetrics = useMemo(
+    () => selectFinancialMetrics(state, scope),
+    [state, scope]
+  );
+
+  const activePlan = useMemo(
+    () => getPlanById(state.subscription.planId),
+    [state.subscription.planId]
+  );
+
+  const activeTenantsCount = useMemo(
+    () => state.tenants.filter((t) => t.status === 'active').length,
+    [state.tenants]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () =>
+      state.notifications.filter(
+        (n) => !n.read && (scope === 'all' || n.propertyId === 'all' || n.propertyId === scope)
+      ).length,
+    [state.notifications, scope]
+  );
+
   const setTheme = useCallback((next: ThemeMode) => setThemeState(next), []);
   const openSheet = useCallback((sheet: ActiveSheet) => setActiveSheet(sheet), []);
   const closeSheet = useCallback(() => setActiveSheet(null), []);
@@ -146,6 +218,90 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'UPDATE_UNIT_STATUS', payload });
   }, []);
 
+  const addProperty = useCallback((payload: AddPropertyPayload) => {
+    dispatch({ type: 'ADD_PROPERTY', payload });
+  }, []);
+
+  const updateProperty = useCallback((payload: UpdatePropertyPayload) => {
+    dispatch({ type: 'UPDATE_PROPERTY', payload });
+  }, []);
+
+  const addUnit = useCallback((payload: AddUnitPayload) => {
+    dispatch({ type: 'ADD_UNIT', payload });
+  }, []);
+
+  const updateUnit = useCallback((payload: UpdateUnitPayload) => {
+    dispatch({ type: 'UPDATE_UNIT', payload });
+  }, []);
+
+  const addTenant = useCallback((payload: AddTenantPayload) => {
+    dispatch({ type: 'ADD_TENANT', payload });
+  }, []);
+
+  const endLease = useCallback((payload: EndLeasePayload) => {
+    dispatch({ type: 'END_LEASE', payload });
+  }, []);
+
+  const generateBills = useCallback((payload: GenerateBillsPayload) => {
+    dispatch({ type: 'GENERATE_BILLS', payload });
+  }, []);
+
+  const addExpense = useCallback((payload: AddExpensePayload) => {
+    dispatch({ type: 'ADD_EXPENSE', payload });
+  }, []);
+
+  const deleteExpense = useCallback((payload: DeleteExpensePayload) => {
+    dispatch({ type: 'DELETE_EXPENSE', payload });
+  }, []);
+
+  const sendNotification = useCallback((payload: SendNotificationPayload) => {
+    dispatch({ type: 'SEND_NOTIFICATION', payload });
+  }, []);
+
+  const sendOverdueAlerts = useCallback((payload: SendOverdueAlertsPayload) => {
+    dispatch({ type: 'SEND_OVERDUE_ALERTS', payload });
+  }, []);
+
+  const markNotificationRead = useCallback((notificationId: string) => {
+    dispatch({ type: 'MARK_NOTIFICATION_READ', payload: { notificationId } });
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    dispatch({ type: 'MARK_ALL_NOTIFICATIONS_READ' });
+  }, []);
+
+  const addStaff = useCallback((payload: AddStaffPayload) => {
+    dispatch({ type: 'ADD_STAFF', payload });
+  }, []);
+
+  const updateStaff = useCallback((payload: UpdateStaffPayload) => {
+    dispatch({ type: 'UPDATE_STAFF', payload });
+  }, []);
+
+  const changePlan = useCallback((payload: ChangePlanPayload) => {
+    dispatch({ type: 'CHANGE_PLAN', payload });
+  }, []);
+
+  const exportBackupJson = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      schemaVersion: 2,
+      data: state,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `dwellio-backup-${state.referenceDate}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }, [state]);
+
   const touchSync = useCallback(() => {
     dispatch({ type: 'TOUCH_SYNC' });
   }, []);
@@ -165,6 +321,10 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       metrics,
+      financialMetrics,
+      activePlan,
+      activeTenantsCount,
+      unreadNotificationsCount,
       scope,
       setScope,
       period,
@@ -178,12 +338,33 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       updateConcern,
       addConcern,
       updateUnitStatus,
+      addProperty,
+      updateProperty,
+      addUnit,
+      updateUnit,
+      addTenant,
+      endLease,
+      generateBills,
+      addExpense,
+      deleteExpense,
+      sendNotification,
+      sendOverdueAlerts,
+      markNotificationRead,
+      markAllNotificationsRead,
+      addStaff,
+      updateStaff,
+      changePlan,
+      exportBackupJson,
       touchSync,
       resetDemoData,
     }),
     [
       state,
       metrics,
+      financialMetrics,
+      activePlan,
+      activeTenantsCount,
+      unreadNotificationsCount,
       scope,
       period,
       theme,
@@ -195,6 +376,23 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       updateConcern,
       addConcern,
       updateUnitStatus,
+      addProperty,
+      updateProperty,
+      addUnit,
+      updateUnit,
+      addTenant,
+      endLease,
+      generateBills,
+      addExpense,
+      deleteExpense,
+      sendNotification,
+      sendOverdueAlerts,
+      markNotificationRead,
+      markAllNotificationsRead,
+      addStaff,
+      updateStaff,
+      changePlan,
+      exportBackupJson,
       touchSync,
       resetDemoData,
     ]

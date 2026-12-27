@@ -4,8 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BadgeCheck,
+  Bell,
   Building2,
   CreditCard,
+  Download,
   LayoutGrid,
   Menu,
   MessageSquareWarning,
@@ -15,7 +18,9 @@ import {
   RefreshCw,
   RotateCcw,
   Sun,
+  UserCog,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { formatTimeStamp } from '@/lib/domain/format';
@@ -28,8 +33,26 @@ const ROUTE_META: Record<string, { title: string }> = {
   '/properties': { title: 'Properties & Units' },
   '/tenants': { title: 'Tenants' },
   '/payments': { title: 'Payments & Ledger' },
+  '/finances': { title: 'Financial Management' },
   '/concerns': { title: 'Tenant Concerns' },
+  '/notifications': { title: 'Notifications' },
+  '/staff': { title: 'Staff & Permissions' },
+  '/account': { title: 'Subscription & Logs' },
 };
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  badge?: number;
+  badgeTone?: 'red' | 'orange' | 'blue';
+  badgeTitle?: string;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
 
 function DwellioMark() {
   return (
@@ -68,6 +91,7 @@ export function AppShell({
   const {
     state,
     metrics,
+    unreadNotificationsCount,
     scope,
     setScope,
     period,
@@ -75,6 +99,7 @@ export function AppShell({
     theme,
     setTheme,
     openSheet,
+    exportBackupJson,
     touchSync,
     resetDemoData,
   } = useDwellio();
@@ -98,29 +123,121 @@ export function AppShell({
     ? `${metrics.activeProperty.name} · ${metrics.occupancy.totalUnits} units · ${metrics.activeProperty.city}`
     : `All Properties · ${metrics.propertyCount} buildings · ${metrics.occupancy.totalUnits} units`;
 
-  const navItems = [
-    { href: '/', label: 'Overview', icon: LayoutGrid },
-    { href: '/properties', label: 'Properties', icon: Building2 },
-    { href: '/tenants', label: 'Tenants', icon: Users },
+  const navGroups: NavGroup[] = [
     {
-      href: '/payments',
-      label: 'Payments',
-      icon: CreditCard,
-      badge: metrics.overdueCount > 0 ? metrics.overdueCount : undefined,
-      badgeTone: 'red' as const,
-      badgeTitle: `${metrics.overdueCount} overdue`,
+      label: 'Portfolio',
+      items: [
+        { href: '/', label: 'Overview', icon: LayoutGrid },
+        { href: '/properties', label: 'Properties', icon: Building2 },
+        { href: '/tenants', label: 'Tenants', icon: Users },
+      ],
     },
     {
-      href: '/concerns',
-      label: 'Concerns',
-      icon: MessageSquareWarning,
-      badge: metrics.openConcernsCount > 0 ? metrics.openConcernsCount : undefined,
-      badgeTone: 'orange' as const,
-      badgeTitle: `${metrics.openConcernsCount} open`,
+      label: 'Finance',
+      items: [
+        {
+          href: '/payments',
+          label: 'Payments',
+          icon: CreditCard,
+          badge: metrics.overdueCount > 0 ? metrics.overdueCount : undefined,
+          badgeTone: 'red',
+          badgeTitle: `${metrics.overdueCount} overdue`,
+        },
+        { href: '/finances', label: 'Finances', icon: Wallet },
+      ],
+    },
+    {
+      label: 'Operations',
+      items: [
+        {
+          href: '/concerns',
+          label: 'Concerns',
+          icon: MessageSquareWarning,
+          badge: metrics.openConcernsCount > 0 ? metrics.openConcernsCount : undefined,
+          badgeTone: 'orange',
+          badgeTitle: `${metrics.openConcernsCount} open`,
+        },
+        {
+          href: '/notifications',
+          label: 'Notifications',
+          icon: Bell,
+          badge:
+            unreadNotificationsCount > 0 ? unreadNotificationsCount : undefined,
+          badgeTone: 'blue',
+          badgeTitle: `${unreadNotificationsCount} unread`,
+        },
+        { href: '/staff', label: 'Staff', icon: UserCog },
+      ],
+    },
+    {
+      label: 'Account',
+      items: [
+        { href: '/account', label: 'Subscription & Logs', icon: BadgeCheck },
+      ],
     },
   ];
 
-  const themeOptions: Array<{ value: ThemeMode; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }> = [
+  const primaryAction = (() => {
+    switch (pathname) {
+      case '/properties':
+        return {
+          label: 'Add Property',
+          icon: Plus,
+          onClick: () => openSheet({ type: 'property-form' }),
+        };
+      case '/tenants':
+        return {
+          label: 'Add Tenant',
+          icon: Plus,
+          onClick: () => openSheet({ type: 'add-tenant' }),
+        };
+      case '/finances':
+        return {
+          label: 'Record Expense',
+          icon: Plus,
+          onClick: () => openSheet({ type: 'add-expense' }),
+        };
+      case '/concerns':
+        return {
+          label: 'Log Concern',
+          icon: Plus,
+          onClick: () => openSheet({ type: 'new-concern' }),
+        };
+      case '/notifications':
+        return {
+          label: 'Send Notice',
+          icon: Plus,
+          onClick: () => openSheet({ type: 'send-notification' }),
+        };
+      case '/staff':
+        return {
+          label: 'Add Staff',
+          icon: Plus,
+          onClick: () => openSheet({ type: 'staff-form' }),
+        };
+      case '/account':
+        return {
+          label: 'Export Backup',
+          icon: Download,
+          onClick: exportBackupJson,
+        };
+      default:
+        return {
+          label: 'Record Payment',
+          icon: Plus,
+          onClick: () => openSheet({ type: 'record-payment' }),
+        };
+    }
+  })();
+  const PrimaryActionIcon = primaryAction.icon;
+
+  const showPeriodControl = pathname === '/' || pathname === '/finances';
+
+  const themeOptions: Array<{
+    value: ThemeMode;
+    label: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  }> = [
     { value: 'light', label: 'Light', icon: Sun },
     { value: 'dark', label: 'Dark', icon: Moon },
     { value: 'system', label: 'Auto', icon: Monitor },
@@ -129,14 +246,14 @@ export function AppShell({
   const sidebarBody = (
     <div className="flex h-full flex-col">
       {/* Brand */}
-      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
+      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3 shrink-0">
         <Link href="/" className="flex items-center gap-2.5 min-w-0">
           <DwellioMark />
           <div className="min-w-0">
             <div className="text-[15px] font-semibold leading-tight tracking-[-0.015em] text-[var(--text-primary)]">
               Dwellio
             </div>
-            <div className="text-[12px] leading-tight text-[var(--text-secondary)] truncate">
+            <div className="text-[13px] leading-tight text-[var(--text-secondary)] truncate">
               Apartment Management
             </div>
           </div>
@@ -151,103 +268,114 @@ export function AppShell({
         </button>
       </div>
 
-      {/* Navigation */}
-      <nav aria-label="Primary navigation" className="px-2.5 pt-2">
-        <div className="px-2.5 pb-1.5 text-[12px] font-medium text-[var(--text-tertiary)]">
-          Workspace
-        </div>
-        <ul className="space-y-0.5">
-          {navItems.map((item) => {
-            const active = pathname === item.href;
-            const Icon = item.icon;
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex h-9 items-center justify-between gap-2 rounded-[8px] px-2.5 text-[14px] transition-colors ${
-                    active
-                      ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
-                      : 'font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)]'
-                      }`}
-                      strokeWidth={1.6}
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span
-                      title={item.badgeTitle}
-                      className={`num inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-medium ${
-                        item.badgeTone === 'red'
-                          ? 'bg-[var(--status-red-bg)] text-[var(--status-red-text)]'
-                          : 'bg-[var(--status-orange-bg)] text-[var(--status-orange-text)]'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      {/* Scrollable Navigation & Scope */}
+      <div className="flex-1 overflow-y-auto pb-3">
+        <nav aria-label="Primary navigation" className="px-2.5 pt-1 space-y-4">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <div className="px-2.5 pb-1 text-[13px] font-medium text-[var(--text-secondary)]">
+                {group.label}
+              </div>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = pathname === item.href;
+                  const Icon = item.icon;
+                  const badgeClass =
+                    item.badgeTone === 'red'
+                      ? 'bg-[var(--status-red-bg)] text-[var(--status-red-text)]'
+                      : item.badgeTone === 'orange'
+                        ? 'bg-[var(--status-orange-bg)] text-[var(--status-orange-text)]'
+                        : 'bg-[var(--tint-blue-soft)] text-[var(--tint-blue-text)]';
 
-      {/* Property Scope Switcher */}
-      <div className="mt-5 px-2.5">
-        <div className="px-2.5 pb-1.5 text-[12px] font-medium text-[var(--text-tertiary)]">
-          Portfolio scope
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex h-9 items-center justify-between gap-2 rounded-[8px] px-2.5 text-[14px] transition-colors ${
+                          active
+                            ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
+                            : 'font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active
+                                ? 'text-[var(--text-primary)]'
+                                : 'text-[var(--text-tertiary)]'
+                            }`}
+                            strokeWidth={1.6}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.badge !== undefined && (
+                          <span
+                            title={item.badgeTitle}
+                            className={`num inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[12px] font-medium ${badgeClass}`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        {/* Property Scope Switcher */}
+        <div className="mt-5 border-t border-[var(--border-separator)] px-2.5 pt-4">
+          <div className="px-2.5 pb-1 text-[13px] font-medium text-[var(--text-secondary)]">
+            Portfolio scope
+          </div>
+          <ul className="space-y-0.5">
+            <li>
+              <button
+                type="button"
+                onClick={() => setScope('all')}
+                className={`flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors cursor-pointer ${
+                  scope === 'all'
+                    ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="truncate">All Properties</span>
+                <span className="num text-[13px] text-[var(--text-secondary)]">
+                  {state.units.length}
+                </span>
+              </button>
+            </li>
+            {state.properties.map((prop) => {
+              const count = state.units.filter((u) => u.propertyId === prop.id).length;
+              const active = scope === prop.id;
+              return (
+                <li key={prop.id}>
+                  <button
+                    type="button"
+                    onClick={() => setScope(prop.id)}
+                    className={`flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span className="truncate">{prop.name}</span>
+                    <span className="num text-[13px] text-[var(--text-secondary)]">
+                      {count}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <ul className="space-y-0.5">
-          <li>
-            <button
-              type="button"
-              onClick={() => setScope('all')}
-              className={`flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors cursor-pointer ${
-                scope === 'all'
-                  ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <span className="truncate">All Properties</span>
-              <span className="num text-[12px] text-[var(--text-tertiary)]">
-                {state.units.length}
-              </span>
-            </button>
-          </li>
-          {state.properties.map((prop) => {
-            const count = state.units.filter((u) => u.propertyId === prop.id).length;
-            const active = scope === prop.id;
-            return (
-              <li key={prop.id}>
-                <button
-                  type="button"
-                  onClick={() => setScope(prop.id)}
-                  className={`flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <span className="truncate">{prop.name}</span>
-                  <span className="num text-[12px] text-[var(--text-tertiary)]">
-                    {count}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       </div>
 
       {/* Footer Utilities */}
-      <div className="mt-auto border-t border-[var(--border-separator)] px-3 py-3 space-y-2.5">
+      <div className="shrink-0 border-t border-[var(--border-separator)] px-3 py-3 space-y-2.5">
         <div
           role="group"
           aria-label="Appearance"
@@ -296,7 +424,12 @@ export function AppShell({
 
       {/* Mobile / Tablet Slide-Over Sidebar */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div
+          className="fixed inset-0 z-40 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
             className="fixed inset-0 bg-[var(--overlay-scrim)]"
             onClick={() => setMobileNavOpen(false)}
@@ -326,7 +459,7 @@ export function AppShell({
                 <h1 className="text-[22px] sm:text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)] truncate">
                   {pageTitle}
                 </h1>
-                <p className="text-[12px] sm:text-[13px] text-[var(--text-secondary)] truncate">
+                <p className="text-[13px] text-[var(--text-secondary)] truncate">
                   {scopeLabel}
                 </p>
               </div>
@@ -337,17 +470,17 @@ export function AppShell({
                 type="button"
                 onClick={touchSync}
                 title="Refresh real-time snapshot"
-                className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-separator)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-separator)] bg-[var(--bg-surface)] px-2.5 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               >
                 <span
                   aria-hidden="true"
                   className="h-1.5 w-1.5 rounded-full bg-[var(--tint-green)]"
                 />
                 <span className="num">Live · {formatTimeStamp(state.lastUpdatedAt)}</span>
-                <RefreshCw className="h-3 w-3 text-[var(--text-tertiary)]" strokeWidth={1.6} />
+                <RefreshCw className="h-3.5 w-3.5 text-[var(--text-tertiary)]" strokeWidth={1.6} />
               </button>
 
-              {pathname === '/' && (
+              {showPeriodControl && (
                 <SegmentedControl<RevenuePeriod>
                   ariaLabel="Revenue period"
                   value={period}
@@ -361,11 +494,11 @@ export function AppShell({
 
               <button
                 type="button"
-                onClick={() => openSheet({ type: 'record-payment' })}
+                onClick={primaryAction.onClick}
                 className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--tint-blue)] px-3 text-[13px] font-medium text-white hover:bg-[var(--tint-blue-hover)] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Plus className="h-4 w-4" strokeWidth={2} />
-                <span>Record Payment</span>
+                <PrimaryActionIcon className="h-4 w-4" strokeWidth={2} />
+                <span>{primaryAction.label}</span>
               </button>
             </div>
           </div>

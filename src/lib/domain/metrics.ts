@@ -104,6 +104,15 @@ export interface DashboardMetrics {
   inProgressConcernsCount: number;
   resolvedConcernsCount: number;
   urgentConcernsCount: number;
+
+  activeTenantsCount: number;
+}
+
+export function getActiveTenantForUnit(
+  tenants: Tenant[],
+  unitId: string
+): Tenant | undefined {
+  return tenants.find((t) => t.unitId === unitId && t.status === 'active');
 }
 
 export function deriveInvoiceStatus(
@@ -280,6 +289,10 @@ export function selectDashboardMetrics(
     (c) => c.concern.status !== 'resolved' && c.concern.priority === 'urgent'
   ).length;
 
+  const activeTenantsCount = state.tenants.filter(
+    (t) => t.status === 'active' && inScope(t.propertyId)
+  ).length;
+
   return {
     scope,
     activeProperty,
@@ -318,5 +331,6 @@ export function selectDashboardMetrics(
     inProgressConcernsCount,
     resolvedConcernsCount,
     urgentConcernsCount,
+    activeTenantsCount,
   };
 }

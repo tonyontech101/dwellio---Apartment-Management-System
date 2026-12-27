@@ -1,8 +1,14 @@
+import { ROLE_DEFAULT_PERMISSIONS } from './plans';
 import type {
+  ActivityLogEntry,
   DwellioState,
+  Expense,
+  NotificationItem,
   PaymentMethod,
   Property,
   RentInvoice,
+  StaffMember,
+  SubscriptionState,
   Tenant,
   TenantConcern,
   Transaction,
@@ -168,6 +174,13 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+const LEASE_AGREEMENT_NOTES = [
+  '2 months security deposit + 1 month advance; 12-month standard residential lease.',
+  '2 months deposit; water and Meralco billed separately via individual sub-meters.',
+  '2 months deposit; rent accepted via GCash, Maya, BDO, or BPI bank transfer.',
+  '2 months deposit; 30-day advance written notice required prior to move-out.',
+] as const;
+
 export function createSeedState(): DwellioState {
   const unitById = new Map(UNITS.map((u) => [u.id, u]));
 
@@ -183,6 +196,9 @@ export function createSeedState(): DwellioState {
       leaseStart: spec.leaseStart,
       leaseEnd: spec.leaseEnd,
       rentDueDay: spec.rentDueDay,
+      depositAmount: unit.monthlyRent * 2,
+      agreementNotes: LEASE_AGREEMENT_NOTES[idx % LEASE_AGREEMENT_NOTES.length],
+      status: 'active',
     };
   });
 
@@ -414,6 +430,412 @@ export function createSeedState(): DwellioState {
     },
   ];
 
+  // 5. Operating expenses across 2026-01 .. 2026-12 (~25% of collected revenue)
+  const expenses: Expense[] = [];
+  let expCounter = 1;
+  const seasonalAcacia = [0, 200, 1200, 1800, 2200, 1000, 400, 400, 200, 0, 0, 600];
+  const seasonalSolana = [0, 150, 900, 1400, 1700, 800, 300, 300, 150, 0, 0, 450];
+  const seasonalMabini = [0, 100, 650, 1000, 1200, 550, 200, 200, 100, 0, 0, 350];
+
+  for (let month = 1; month <= 12; month++) {
+    const ym = `${CURRENT_YEAR}-${pad2(month)}`;
+    const mIdx = month - 1;
+
+    // Monthly common-area utilities
+    expenses.push(
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-acacia',
+        category: 'Utilities',
+        title: 'Common-area electricity & water',
+        amount: 16200 + seasonalAcacia[mIdx],
+        date: `${ym}-10`,
+        vendor: 'Meralco & Manila Water',
+        note: 'Lobby, elevator, hallway lighting, and booster pump meters',
+      },
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-solana',
+        category: 'Utilities',
+        title: 'Common-area electricity & water',
+        amount: 11800 + seasonalSolana[mIdx],
+        date: `${ym}-12`,
+        vendor: 'Meralco & Manila Water',
+        note: 'Corridors, exterior security lights, and cistern pump',
+      },
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-mabini',
+        category: 'Utilities',
+        title: 'Hallway lighting & shared water',
+        amount: 8400 + seasonalMabini[mIdx],
+        date: `${ym}-14`,
+        vendor: 'Meralco & Maynilad',
+      }
+    );
+
+    // Monthly preventive maintenance
+    expenses.push(
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-acacia',
+        category: 'Maintenance',
+        title: 'Preventive AC, plumbing & building upkeep',
+        amount: 9500 + ((month * 700) % 3500),
+        date: `${ym}-18`,
+        vendor: 'Salcedo Building Services',
+      },
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-solana',
+        category: 'Maintenance',
+        title: 'Pump servicing & general repairs',
+        amount: 7200 + ((month * 600) % 2800),
+        date: `${ym}-19`,
+        vendor: 'Ortigas Facility Care',
+      },
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-mabini',
+        category: 'Maintenance',
+        title: 'Routine repairs & pest control',
+        amount: 5400 + ((month * 500) % 2400),
+        date: `${ym}-20`,
+        vendor: 'QC HomeTech Maintenance',
+      }
+    );
+
+    // Monthly sanitation & building supplies
+    expenses.push(
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-acacia',
+        category: 'Supplies',
+        title: 'Janitorial & lobby consumables',
+        amount: 3200,
+        date: `${ym}-08`,
+        vendor: 'Wilcon & Janitorial Supply',
+      },
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-solana',
+        category: 'Supplies',
+        title: 'Sanitation & lighting supplies',
+        amount: 2400,
+        date: `${ym}-09`,
+        vendor: 'Ortigas Cleaning Supply',
+      },
+      {
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'prop-mabini',
+        category: 'Supplies',
+        title: 'Common-area maintenance supplies',
+        amount: 1900,
+        date: `${ym}-11`,
+        vendor: 'Morato Hardware & Supply',
+      }
+    );
+
+    // Shared portfolio staff payroll (4 personnel)
+    expenses.push({
+      id: `exp-${pad2(expCounter++)}`,
+      propertyId: 'portfolio',
+      category: 'Staff Payroll',
+      title: 'Monthly building staff payroll (4 personnel)',
+      amount: 48000,
+      date: `${ym}-25`,
+      vendor: 'Dwellio Payroll',
+      note: 'Property Manager, Billing Clerk, Caretaker, and Maintenance Tech',
+    });
+
+    // Quarterly Real Property Tax (Q1–Q4)
+    if (month === 3 || month === 6 || month === 9 || month === 12) {
+      const quarter = month / 3;
+      expenses.push(
+        {
+          id: `exp-${pad2(expCounter++)}`,
+          propertyId: 'prop-acacia',
+          category: 'Property Tax',
+          title: `Q${quarter} Real Property Tax installment`,
+          amount: 14500,
+          date: `${ym}-15`,
+          vendor: 'Makati City Treasurer',
+        },
+        {
+          id: `exp-${pad2(expCounter++)}`,
+          propertyId: 'prop-solana',
+          category: 'Property Tax',
+          title: `Q${quarter} Real Property Tax installment`,
+          amount: 10500,
+          date: `${ym}-15`,
+          vendor: 'Mandaluyong City Treasurer',
+        },
+        {
+          id: `exp-${pad2(expCounter++)}`,
+          propertyId: 'prop-mabini',
+          category: 'Property Tax',
+          title: `Q${quarter} Real Property Tax installment`,
+          amount: 7500,
+          date: `${ym}-15`,
+          vendor: 'Quezon City Treasurer',
+        }
+      );
+    }
+
+    // Semi-annual fire & building insurance (Jan & Jul)
+    if (month === 1 || month === 7) {
+      const half = month === 1 ? 'H1' : 'H2';
+      expenses.push(
+        {
+          id: `exp-${pad2(expCounter++)}`,
+          propertyId: 'prop-acacia',
+          category: 'Insurance',
+          title: `${half} Fire & allied perils policy`,
+          amount: 13500,
+          date: `${ym}-06`,
+          vendor: 'Pioneer Insurance',
+        },
+        {
+          id: `exp-${pad2(expCounter++)}`,
+          propertyId: 'prop-solana',
+          category: 'Insurance',
+          title: `${half} Building property coverage`,
+          amount: 9500,
+          date: `${ym}-06`,
+          vendor: 'Pioneer Insurance',
+        },
+        {
+          id: `exp-${pad2(expCounter++)}`,
+          propertyId: 'prop-mabini',
+          category: 'Insurance',
+          title: `${half} Building property coverage`,
+          amount: 7000,
+          date: `${ym}-06`,
+          vendor: 'Pioneer Insurance',
+        }
+      );
+    }
+
+    // Year-end liability rider in December so all 6 categories appear in monthly & annual views
+    if (month === 12) {
+      expenses.push({
+        id: `exp-${pad2(expCounter++)}`,
+        propertyId: 'portfolio',
+        category: 'Insurance',
+        title: 'Comprehensive general liability endorsement',
+        amount: 4500,
+        date: '2026-12-06',
+        vendor: 'Pioneer Insurance',
+        note: 'Portfolio-wide premises liability extension',
+      });
+    }
+  }
+
+  expenses.sort((a, b) => b.date.localeCompare(a.date));
+
+  // 6. Notifications (6 realistic notices: 2 unread overdue, 1 unread reminder, 2 read confirmations, 1 announcement)
+  const notifications: NotificationItem[] = [
+    {
+      id: 'not-01',
+      propertyId: 'prop-acacia',
+      type: 'overdue_alert',
+      title: 'Overdue balance · Acacia Unit 204',
+      message: 'Marco Villanueva has ₱14,000 remaining on December 2026 rent (due Dec 15).',
+      recipientLabel: 'Marco Villanueva (Unit 204)',
+      channel: 'SMS',
+      createdAt: '2026-12-27T09:15:00+08:00',
+      read: false,
+    },
+    {
+      id: 'not-02',
+      propertyId: 'prop-acacia',
+      type: 'overdue_alert',
+      title: 'Overdue rent notice · Acacia Unit 301',
+      message: 'Clarisse Mendoza has ₱18,000 unpaid for December 2026 rent (due Dec 18).',
+      recipientLabel: 'Clarisse Mendoza (Unit 301)',
+      channel: 'SMS',
+      createdAt: '2026-12-27T09:10:00+08:00',
+      read: false,
+    },
+    {
+      id: 'not-03',
+      propertyId: 'all',
+      type: 'rent_reminder',
+      title: 'Upcoming rent due Dec 28–30',
+      message: 'Friendly reminder sent to 3 tenants with December rent due before year-end.',
+      recipientLabel: '3 tenants across 3 buildings',
+      channel: 'Email',
+      createdAt: '2026-12-26T18:00:00+08:00',
+      read: false,
+    },
+    {
+      id: 'not-04',
+      propertyId: 'prop-acacia',
+      type: 'payment_confirmation',
+      title: 'Payment confirmed · Acacia Unit 303',
+      message: 'Received ₱28,000 from Patricia Uy for December 2026 rent.',
+      recipientLabel: 'Patricia Uy (Unit 303)',
+      channel: 'In-App',
+      createdAt: '2026-12-26T16:42:00+08:00',
+      read: true,
+    },
+    {
+      id: 'not-05',
+      propertyId: 'prop-mabini',
+      type: 'payment_confirmation',
+      title: 'Payment confirmed · Mabini Unit 204',
+      message: 'Received ₱19,000 from Lianne Cabrera for December 2026 rent.',
+      recipientLabel: 'Lianne Cabrera (Unit 204)',
+      channel: 'In-App',
+      createdAt: '2026-12-26T11:18:00+08:00',
+      read: true,
+    },
+    {
+      id: 'not-06',
+      propertyId: 'all',
+      type: 'announcement',
+      title: 'Year-end water cistern cleaning & holiday hours',
+      message: 'Scheduled cistern flushing on Dec 30 (9:00 AM–12:00 PM) and building lobby schedule for New Year.',
+      recipientLabel: 'All active tenants (32)',
+      channel: 'Email',
+      createdAt: '2026-12-23T10:00:00+08:00',
+      read: true,
+    },
+  ];
+
+  // 7. Staff roster (4 realistic personnel)
+  const staff: StaffMember[] = [
+    {
+      id: 'staff-01',
+      fullName: 'Elena Domingo',
+      role: 'Property Manager',
+      email: 'elena.domingo@dwellio.ph',
+      phone: '+63 917 812 3401',
+      assignedPropertyIds: ['prop-acacia', 'prop-solana', 'prop-mabini'],
+      status: 'active',
+      permissions: { ...ROLE_DEFAULT_PERMISSIONS['Property Manager'] },
+      joinedAt: '2024-03-15',
+    },
+    {
+      id: 'staff-02',
+      fullName: 'Ramon Flores',
+      role: 'Caretaker',
+      email: 'ramon.flores@dwellio.ph',
+      phone: '+63 918 644 2109',
+      assignedPropertyIds: ['prop-acacia', 'prop-solana'],
+      status: 'active',
+      permissions: { ...ROLE_DEFAULT_PERMISSIONS['Caretaker'] },
+      joinedAt: '2024-08-01',
+    },
+    {
+      id: 'staff-03',
+      fullName: 'Carlo Mendez',
+      role: 'Maintenance Tech',
+      email: 'carlo.mendez@dwellio.ph',
+      phone: '+63 995 723 8810',
+      assignedPropertyIds: ['prop-acacia', 'prop-solana', 'prop-mabini'],
+      status: 'active',
+      permissions: { ...ROLE_DEFAULT_PERMISSIONS['Maintenance Tech'] },
+      joinedAt: '2025-01-10',
+    },
+    {
+      id: 'staff-04',
+      fullName: 'Grace Tolentino',
+      role: 'Billing Clerk',
+      email: 'grace.tolentino@dwellio.ph',
+      phone: '+63 917 509 6724',
+      assignedPropertyIds: ['prop-acacia', 'prop-solana', 'prop-mabini'],
+      status: 'active',
+      permissions: { ...ROLE_DEFAULT_PERMISSIONS['Billing Clerk'] },
+      joinedAt: '2025-05-20',
+    },
+  ];
+
+  // 8. SaaS Subscription (Business plan active for 32 seeded tenants)
+  const subscription: SubscriptionState = {
+    planId: 'business',
+    status: 'active',
+    startedAt: '2026-01-15',
+    renewsAt: '2027-01-15',
+    billingCycle: 'monthly',
+  };
+
+  // 9. Activity logs (8 chronological events anchored Dec 22–27, 2026)
+  const activityLogs: ActivityLogEntry[] = [
+    {
+      id: 'log-01',
+      timestamp: '2026-12-27T09:15:00+08:00',
+      actor: 'Owner',
+      category: 'Notification',
+      action: 'Sent overdue rent alerts',
+      detail: 'Dispatched SMS follow-ups for Acacia Units 204 and 301',
+      propertyId: 'prop-acacia',
+    },
+    {
+      id: 'log-02',
+      timestamp: '2026-12-27T08:40:00+08:00',
+      actor: 'Owner',
+      category: 'Concern',
+      action: 'Logged urgent concern',
+      detail: 'Split-type aircon indoor drain leaking (Acacia Unit 202)',
+      propertyId: 'prop-acacia',
+    },
+    {
+      id: 'log-03',
+      timestamp: '2026-12-26T16:42:00+08:00',
+      actor: 'Owner',
+      category: 'Payment',
+      action: 'Recorded rent payment',
+      detail: '₱28,000 from Patricia Uy (Acacia Unit 303) for Dec 2026',
+      propertyId: 'prop-acacia',
+    },
+    {
+      id: 'log-04',
+      timestamp: '2026-12-26T11:18:00+08:00',
+      actor: 'Owner',
+      category: 'Payment',
+      action: 'Recorded rent payment',
+      detail: '₱19,000 from Lianne Cabrera (Mabini Unit 204) for Dec 2026',
+      propertyId: 'prop-mabini',
+    },
+    {
+      id: 'log-05',
+      timestamp: '2026-12-25T16:00:00+08:00',
+      actor: 'Owner',
+      category: 'Expense',
+      action: 'Recorded operating expense',
+      detail: 'Monthly building staff payroll (4 personnel) · ₱48,000',
+      propertyId: 'all',
+    },
+    {
+      id: 'log-06',
+      timestamp: '2026-12-24T14:20:00+08:00',
+      actor: 'Owner',
+      category: 'Billing',
+      action: 'Generated 5 early rent bills for 2027-01',
+      detail: 'Units with Jan 1–5 due dates queued across 3 buildings',
+      propertyId: 'all',
+    },
+    {
+      id: 'log-07',
+      timestamp: '2026-12-23T10:05:00+08:00',
+      actor: 'Owner',
+      category: 'Notification',
+      action: 'Published building announcement',
+      detail: 'Year-end water cistern cleaning & holiday hours sent to 32 tenants',
+      propertyId: 'all',
+    },
+    {
+      id: 'log-08',
+      timestamp: '2026-12-22T17:00:00+08:00',
+      actor: 'Owner',
+      category: 'Concern',
+      action: 'Resolved tenant concern',
+      detail: 'Issued new RFID tag #AC-219 for Acacia Unit 102',
+      propertyId: 'prop-acacia',
+    },
+  ];
+
   return {
     referenceDate: REFERENCE_DATE,
     lastUpdatedAt: '2026-12-27T14:30:00+08:00',
@@ -423,5 +845,10 @@ export function createSeedState(): DwellioState {
     invoices,
     transactions,
     concerns,
+    expenses,
+    notifications,
+    staff,
+    subscription,
+    activityLogs,
   };
 }

@@ -6,14 +6,17 @@ import { useDwellio } from '@/lib/store/dwellio-provider';
 import { Card } from '@/components/ui/card';
 
 export function FinancialStrip() {
-  const { metrics, period } = useDwellio();
+  const { metrics, financialMetrics, period } = useDwellio();
 
   const isMonthly = period === 'monthly';
   const primaryRevenue = isMonthly
     ? metrics.monthlyCollectedIncome
     : metrics.annualCollectedIncome;
+  const netProfit = isMonthly
+    ? financialMetrics.monthlyNetProfit
+    : financialMetrics.annualNetProfit;
   const secondaryRevenueLabel = isMonthly
-    ? `Annual ${metrics.currentYear}: ${formatPHP(metrics.annualCollectedIncome)}`
+    ? `Annual: ${formatPHP(metrics.annualCollectedIncome)}`
     : `${formatMonthLabel(metrics.currentBillingMonth)}: ${formatPHP(metrics.monthlyCollectedIncome)}`;
 
   const expectedIncome = isMonthly
@@ -40,8 +43,23 @@ export function FinancialStrip() {
           <div className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.025em] text-[var(--text-primary)]">
             {formatPHP(primaryRevenue)}
           </div>
-          <div className="num mt-2 text-[13px] text-[var(--text-secondary)]">
-            {secondaryRevenueLabel}
+          <div className="num mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-[var(--text-secondary)]">
+            <span>
+              Net profit:{' '}
+              <span
+                className={`font-medium ${
+                  netProfit >= 0
+                    ? 'text-[var(--status-green-text)]'
+                    : 'text-[var(--status-red-text)]'
+                }`}
+              >
+                {formatPHP(netProfit)}
+              </span>
+            </span>
+            <span aria-hidden="true" className="text-[var(--text-tertiary)]">
+              ·
+            </span>
+            <span>{secondaryRevenueLabel}</span>
           </div>
         </div>
 
