@@ -77,7 +77,7 @@ export function PendingOverdueCard() {
                         tone={isOverdue ? 'red' : 'orange'}
                       />
                     </div>
-                    <div className="mt-0.5 text-[12px] text-[var(--text-secondary)] truncate">
+                    <div className="mt-0.5 text-[13px] text-[var(--text-secondary)] truncate">
                       {item.property.shortName} · Unit {item.unit.code}
                       {isPartial
                         ? ` · Partial (${formatPHP(item.invoice.amountPaid)} paid)`
@@ -97,7 +97,7 @@ export function PendingOverdueCard() {
                           invoiceId: item.invoice.id,
                         })
                       }
-                      className="h-7 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--tint-blue-soft)] transition-colors cursor-pointer"
+                      className="h-8 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--tint-blue-soft)] transition-colors cursor-pointer"
                     >
                       Pay
                     </button>
@@ -109,7 +109,7 @@ export function PendingOverdueCard() {
         )}
       </div>
 
-      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[12px]">
+      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[13px]">
         <span className="num text-[var(--text-secondary)]">
           Showing {visible.length} of {items.length}
         </span>

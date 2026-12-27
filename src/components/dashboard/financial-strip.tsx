@@ -40,7 +40,7 @@ export function FinancialStrip() {
           <div className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.025em] text-[var(--text-primary)]">
             {formatPHP(primaryRevenue)}
           </div>
-          <div className="num mt-2 text-[12px] text-[var(--text-secondary)]">
+          <div className="num mt-2 text-[13px] text-[var(--text-secondary)]">
             {secondaryRevenueLabel}
           </div>
         </div>
@@ -54,7 +54,7 @@ export function FinancialStrip() {
             <span className="num text-[22px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)]">
               {formatPercent(collectionRate)}
             </span>
-            <span className="num text-[12px] text-[var(--text-secondary)]">
+            <span className="num text-[13px] text-[var(--text-secondary)]">
               of {formatPHP(expectedIncome)}
             </span>
           </div>
@@ -71,7 +71,7 @@ export function FinancialStrip() {
               style={{ width: `${Math.min(100, Math.max(0, collectionRate))}%` }}
             />
           </div>
-          <div className="num mt-1.5 text-[12px] text-[var(--text-secondary)]">
+          <div className="num mt-1.5 text-[13px] text-[var(--text-secondary)]">
             {collectionGap > 0
               ? `${formatPHP(collectionGap)} uncollected`
               : '100% collected for period'}
@@ -86,7 +86,7 @@ export function FinancialStrip() {
           <div className="num mt-2 text-[22px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)]">
             {formatPHP(metrics.uncollectedTotal)}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
             {metrics.overdueCount > 0 ? (
               <span className="num font-medium text-[var(--status-red-text)]">
                 {metrics.overdueCount} overdue ({formatPHP(metrics.overdueTotal)})
@@ -116,11 +116,11 @@ export function FinancialStrip() {
             <span className="num text-[22px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)]">
               {formatPercent(metrics.occupancy.rate)}
             </span>
-            <span className="num text-[12px] text-[var(--text-secondary)]">
+            <span className="num text-[13px] text-[var(--text-secondary)]">
               {metrics.occupancy.occupiedUnits} / {metrics.occupancy.totalUnits} rooms
             </span>
           </div>
-          <div className="num mt-2 text-[12px] text-[var(--text-secondary)]">
+          <div className="num mt-2 text-[13px] text-[var(--text-secondary)]">
             {metrics.occupancy.vacantUnits} vacant
             {metrics.occupancy.maintenanceUnits > 0
               ? ` · ${metrics.occupancy.maintenanceUnits} maintenance`

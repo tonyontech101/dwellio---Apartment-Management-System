@@ -17,7 +17,7 @@ function computeNiceCeiling(maxValue: number): number {
 }
 
 export function RevenueChart() {
-  const { metrics } = useDwellio();
+  const { metrics, setScope } = useDwellio();
   const [selectedMonth, setSelectedMonth] = useState<string>(metrics.currentBillingMonth);
 
   const activePoint = useMemo(
@@ -41,7 +41,7 @@ export function RevenueChart() {
 
   // SVG layout geometry
   const width = 680;
-  const height = 228;
+  const height = 248;
   const padLeft = 56;
   const padRight = 12;
   const padTop = 14;
@@ -58,7 +58,7 @@ export function RevenueChart() {
         title="Expected vs. collected rental income"
         subtitle={`${metrics.currentYear} monthly performance · select a month to inspect`}
         action={
-          <div className="flex items-center gap-3.5 text-[12px] text-[var(--text-secondary)]">
+          <div className="flex items-center gap-3.5 text-[13px] text-[var(--text-secondary)]">
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
@@ -79,7 +79,7 @@ export function RevenueChart() {
 
       {/* Active month readout strip */}
       {activePoint && (
-        <div className="mx-5 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[var(--bg-surface-secondary)] px-3.5 py-2 text-[12px]">
+        <div className="mx-5 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[var(--bg-surface-secondary)] px-3.5 py-2 text-[13px]">
           <span className="font-medium text-[var(--text-primary)]">
             {formatMonthLabel(activePoint.billingMonth)}
             {activePoint.isCurrent ? ' (Current)' : ''}
@@ -110,7 +110,7 @@ export function RevenueChart() {
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label={`Monthly expected versus collected rental income for ${metrics.currentYear}`}
-          className="h-[224px] w-full select-none"
+          className="h-[244px] w-full select-none"
         >
           {/* Horizontal gridlines & Y ticks */}
           {ticks.map((tickVal) => {
@@ -216,8 +216,42 @@ export function RevenueChart() {
         </svg>
       </div>
 
+      {/* Per-Property Dec Collection Breakdown */}
+      <div className="grid grid-cols-1 gap-2.5 px-5 pt-2 pb-3 sm:grid-cols-3">
+        {metrics.occupancy.byProperty.map((prop) => (
+          <button
+            key={prop.property.id}
+            type="button"
+            onClick={() =>
+              setScope(
+                metrics.scope === prop.property.id ? 'all' : prop.property.id
+              )
+            }
+            className="rounded-[10px] border border-[var(--border-row)] bg-[var(--bg-surface-secondary)] px-3 py-2.5 text-left hover:border-[var(--border-control)] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2 text-[13px]">
+              <span className="font-medium text-[var(--text-primary)] truncate">
+                {prop.property.name}
+              </span>
+              <span className="num font-semibold text-[var(--tint-blue-text)]">
+                {formatPercent(prop.collectionRate)}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+              <div
+                className="h-full rounded-full bg-[var(--tint-blue)]"
+                style={{ width: `${Math.min(100, Math.max(0, prop.collectionRate))}%` }}
+              />
+            </div>
+            <div className="num mt-1.5 text-[12px] text-[var(--text-secondary)]">
+              {formatPHP(prop.monthlyCollected)} of {formatPHP(prop.monthlyExpected)}
+            </div>
+          </button>
+        ))}
+      </div>
+
       {/* Annual reconciliation footer */}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-row)] px-5 py-3 text-[12px] text-[var(--text-secondary)]">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-row)] px-5 py-3 text-[13px] text-[var(--text-secondary)]">
         <span className="num">
           {metrics.currentYear} expected:{' '}
           <strong className="font-medium text-[var(--text-primary)]">

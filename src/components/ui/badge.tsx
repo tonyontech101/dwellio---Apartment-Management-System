@@ -28,7 +28,7 @@ const DOT_CLASSES: Record<BadgeTone, string> = {
 export function StatusBadge({ label, tone = 'neutral', dot = false }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap ${TONE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium leading-4 whitespace-nowrap ${TONE_CLASSES[tone]}`}
     >
       {dot && (
         <span

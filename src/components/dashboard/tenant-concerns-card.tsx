@@ -58,7 +58,7 @@ export function TenantConcernsCard() {
               type="button"
               onClick={() => openSheet({ type: 'new-concern' })}
               aria-label="Log new tenant concern"
-              className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors cursor-pointer"
+              className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>Log</span>
@@ -102,7 +102,7 @@ export function TenantConcernsCard() {
                         <div className="text-[14px] font-medium text-[var(--text-primary)] truncate">
                           {item.concern.title}
                         </div>
-                        <div className="mt-0.5 text-[12px] text-[var(--text-secondary)] truncate">
+                        <div className="mt-0.5 text-[13px] text-[var(--text-secondary)] truncate">
                           {item.property.shortName} · Unit {item.unit.code}
                           {item.tenant ? ` · ${item.tenant.fullName}` : ''} ·{' '}
                           {item.concern.category}
@@ -112,7 +112,7 @@ export function TenantConcernsCard() {
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <StatusBadge label={statusMeta.label} tone={statusMeta.tone} />
-                      <span className="num text-[11px] text-[var(--text-tertiary)]">
+                      <span className="num text-[12px] text-[var(--text-tertiary)]">
                         {formatRelativeAge(item.concern.createdAt, state.referenceDate)}
                       </span>
                     </div>
@@ -124,7 +124,7 @@ export function TenantConcernsCard() {
         )}
       </div>
 
-      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[12px]">
+      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[13px]">
         <span className="num text-[var(--text-secondary)]">
           Showing {visible.length} of {filtered.length}
         </span>

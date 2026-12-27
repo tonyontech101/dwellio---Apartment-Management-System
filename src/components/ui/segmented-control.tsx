@@ -23,7 +23,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   size = 'md',
 }: SegmentedControlProps<T>) {
-  const heightClass = size === 'sm' ? 'h-7 text-[12px] px-2.5' : 'h-8 text-[13px] px-3';
+  const heightClass = size === 'sm' ? 'h-7 text-[13px] px-2.5' : 'h-8 text-[13px] px-3';
 
   return (
     <div

@@ -29,7 +29,7 @@ export function CardHeader({ title, subtitle, action }: CardHeaderProps) {
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
             {subtitle}
           </p>
         )}

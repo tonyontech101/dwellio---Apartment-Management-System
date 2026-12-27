@@ -136,7 +136,7 @@ export function AppShell({
             <div className="text-[15px] font-semibold leading-tight tracking-[-0.015em] text-[var(--text-primary)]">
               Dwellio
             </div>
-            <div className="text-[11px] leading-tight text-[var(--text-secondary)] truncate">
+            <div className="text-[12px] leading-tight text-[var(--text-secondary)] truncate">
               Apartment Management
             </div>
           </div>
@@ -262,7 +262,7 @@ export function AppShell({
                 type="button"
                 onClick={() => setTheme(opt.value)}
                 aria-pressed={active}
-                className={`flex h-7 items-center justify-center gap-1 rounded-[6px] text-[12px] font-medium transition-colors cursor-pointer ${
+                className={`flex h-7 items-center justify-center gap-1 rounded-[6px] text-[13px] font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-separator)]'
                     : 'border border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -278,7 +278,7 @@ export function AppShell({
         <button
           type="button"
           onClick={resetDemoData}
-          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors cursor-pointer"
+          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors cursor-pointer"
         >
           <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.6} />
           <span>Reset Demo Data</span>

@@ -24,7 +24,7 @@ export function UpcomingDuesCard() {
         title="Upcoming rent due dates"
         subtitle={`Next 14 days · ${formatPHP(metrics.upcomingDueTotal)} scheduled`}
         action={
-          <span className="num text-[12px] font-medium text-[var(--text-secondary)]">
+          <span className="num text-[13px] font-medium text-[var(--text-secondary)]">
             {metrics.upcomingDueDates.length} bills
           </span>
         }
@@ -37,14 +37,18 @@ export function UpcomingDuesCard() {
           <ul className="divide-y divide-[var(--border-row)]">
             {visible.map((item) => {
               const isCurrentCycle = item.status === 'pending';
+              const countdown = formatDueCountdown(
+                item.invoice.dueDate,
+                state.referenceDate
+              );
               return (
                 <li
                   key={item.invoice.id}
-                  className="flex items-center justify-between gap-3 py-2.5"
+                  className="flex items-center justify-between gap-2.5 py-2.5"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="num flex h-9 w-[54px] shrink-0 flex-col items-center justify-center rounded-[8px] bg-[var(--bg-surface-secondary)] text-center">
-                      <span className="text-[11px] font-semibold leading-tight text-[var(--text-primary)]">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="num flex h-9 w-[50px] shrink-0 flex-col items-center justify-center rounded-[8px] bg-[var(--bg-surface-secondary)] text-center">
+                      <span className="text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
                         {formatShortDate(item.invoice.dueDate)}
                       </span>
                       <span className="text-[11px] leading-tight text-[var(--text-tertiary)]">
@@ -57,18 +61,21 @@ export function UpcomingDuesCard() {
                         <span className="text-[14px] font-medium text-[var(--text-primary)] truncate">
                           {item.tenant.fullName}
                         </span>
-                        <StatusBadge
-                          label={formatDueCountdown(item.invoice.dueDate, state.referenceDate)}
-                          tone={isCurrentCycle ? 'orange' : 'neutral'}
-                        />
+                        <span className="hidden sm:inline-flex">
+                          <StatusBadge
+                            label={countdown}
+                            tone={isCurrentCycle ? 'orange' : 'neutral'}
+                          />
+                        </span>
                       </div>
-                      <div className="mt-0.5 text-[12px] text-[var(--text-secondary)] truncate">
+                      <div className="mt-0.5 text-[13px] text-[var(--text-secondary)] truncate">
                         {item.property.shortName} · Unit {item.unit.code}
+                        <span className="sm:hidden"> · {countdown}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span className="num text-[14px] font-semibold text-[var(--text-primary)] text-right">
                       {formatPHP(item.remaining)}
                     </span>
@@ -80,7 +87,7 @@ export function UpcomingDuesCard() {
                           invoiceId: item.invoice.id,
                         })
                       }
-                      className="h-7 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors cursor-pointer"
+                      className="h-8 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] transition-colors cursor-pointer"
                     >
                       Record
                     </button>
@@ -92,7 +99,7 @@ export function UpcomingDuesCard() {
         )}
       </div>
 
-      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[12px]">
+      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[13px]">
         <span className="num text-[var(--text-secondary)]">
           Showing {visible.length} of {metrics.upcomingDueDates.length}
         </span>

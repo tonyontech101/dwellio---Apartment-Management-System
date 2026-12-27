@@ -23,10 +23,10 @@
   --text-secondary: #58585e;
   --text-tertiary: #636366;
 
-  /* Apple Semantic Tints */
-  --tint-blue: #007aff;
-  --tint-blue-hover: #0066d6;
-  --tint-blue-text: #005ecb;
+  /* Apple Semantic Tints (Accessible High-Contrast System Blue: 5.6:1 on white) */
+  --tint-blue: #0066d6;
+  --tint-blue-hover: #0052b0;
+  --tint-blue-text: #0055b8;
   --tint-blue-soft: #eaf3ff;
 
   --tint-green: #28a745;

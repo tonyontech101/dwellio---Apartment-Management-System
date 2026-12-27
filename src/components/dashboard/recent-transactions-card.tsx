@@ -19,7 +19,7 @@ export function RecentTransactionsCard() {
         title="Recent transactions"
         subtitle="Latest rent payments settled across your portfolio"
         action={
-          <span className="num text-[12px] text-[var(--text-secondary)]">
+          <span className="num text-[13px] text-[var(--text-secondary)]">
             {metrics.recentTransactions.length} total
           </span>
         }
@@ -49,7 +49,7 @@ export function RecentTransactionsCard() {
                       </span>
                       <StatusBadge label={item.transaction.method} tone="neutral" />
                     </div>
-                    <div className="num mt-0.5 text-[12px] text-[var(--text-secondary)] truncate">
+                    <div className="num mt-0.5 text-[13px] text-[var(--text-secondary)] truncate">
                       {item.property.shortName} · Unit {item.unit.code} ·{' '}
                       {formatShortDate(item.transaction.paidAt)}
                     </div>
@@ -59,7 +59,7 @@ export function RecentTransactionsCard() {
                     <div className="num text-[14px] font-semibold text-[var(--text-primary)]">
                       {formatPHP(item.transaction.amount)}
                     </div>
-                    <div className="num text-[11px] text-[var(--text-tertiary)]">
+                    <div className="num text-[12px] text-[var(--text-tertiary)]">
                       {item.transaction.referenceNo}
                     </div>
                   </div>
@@ -70,7 +70,7 @@ export function RecentTransactionsCard() {
         )}
       </div>
 
-      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[12px]">
+      <div className="mt-auto flex items-center justify-between border-t border-[var(--border-row)] px-5 py-3 text-[13px]">
         <span className="num text-[var(--text-secondary)]">
           Showing {visible.length} latest entries
         </span>
