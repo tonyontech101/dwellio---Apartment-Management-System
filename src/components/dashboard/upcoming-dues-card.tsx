@@ -104,7 +104,7 @@ export function UpcomingDuesCard() {
           Showing {visible.length} of {metrics.upcomingDueDates.length}
         </span>
         <Link
-          href="/payments"
+          href="/owner/payments"
           className="inline-flex items-center gap-1 font-medium text-[var(--tint-blue-text)] hover:underline"
         >
           <span>Full schedule</span>

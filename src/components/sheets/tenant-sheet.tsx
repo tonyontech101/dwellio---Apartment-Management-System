@@ -355,7 +355,7 @@ export function TenantSheet({
                     portfolio.
                   </p>
                   <Link
-                    href="/account"
+                    href="/owner/account"
                     onClick={onClose}
                     className="inline-flex h-8 items-center rounded-[8px] border border-[var(--tint-red)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--status-red-text)] hover:bg-[var(--bg-surface-secondary)]"
                   >

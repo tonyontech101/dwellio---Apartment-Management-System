@@ -114,7 +114,7 @@ export function PendingOverdueCard() {
           Showing {visible.length} of {items.length}
         </span>
         <Link
-          href="/payments"
+          href="/owner/payments"
           className="inline-flex items-center gap-1 font-medium text-[var(--tint-blue-text)] hover:underline"
         >
           <span>View all in Payments</span>

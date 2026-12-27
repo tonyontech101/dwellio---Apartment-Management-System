@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { formatFullDate } from '@/lib/domain/format';
+import { maskConcernIdentity } from '@/lib/domain/portal-metrics';
 import type {
   ConcernCategory,
   ConcernPriority,
@@ -48,6 +49,13 @@ export function ConcernInspectorSheet({
     : null;
   const existingTenant = existing
     ? state.tenants.find((t) => t.id === existing.tenantId)
+    : null;
+  const existingIdentity = existing
+    ? maskConcernIdentity(
+        existing,
+        existingTenant ?? undefined,
+        existingUnit ?? undefined
+      )
     : null;
 
   // Edit state
@@ -124,8 +132,10 @@ export function ConcernInspectorSheet({
       subtitle={
         mode === 'create'
           ? 'Record a maintenance issue or tenant request.'
-          : existingProp && existingUnit
-            ? `${existingProp.name} · Unit ${existingUnit.code}${existingTenant ? ` · ${existingTenant.fullName}` : ''}`
+          : existingProp && existingUnit && existingIdentity
+            ? existingIdentity.isAnonymous
+              ? `${existingProp.name} · ${existingIdentity.reporterLabel} (unit hidden)`
+              : `${existingProp.name} · ${existingIdentity.unitLabel}${existingTenant ? ` · ${existingIdentity.reporterLabel}` : ''}`
             : undefined
       }
       footer={
@@ -153,7 +163,12 @@ export function ConcernInspectorSheet({
             <p className="text-[var(--text-primary)] leading-relaxed">
               {existing.description}
             </p>
-            <div className="num flex items-center justify-between border-t border-[var(--border-separator)] pt-2 text-[12px] text-[var(--text-secondary)]">
+            {existingIdentity?.isAnonymous && (
+              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
+                Anonymous report — resident identity and unit number are hidden.
+              </p>
+            )}
+            <div className="num flex items-center justify-between border-t border-[var(--border-separator)] pt-2 text-[13px] text-[var(--text-secondary)]">
               <span>Category: {existing.category}</span>
               <span>Logged {formatFullDate(existing.createdAt)}</span>
             </div>

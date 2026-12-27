@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Plus } from 'lucide-react';
 import { formatRelativeAge } from '@/lib/domain/format';
+import { maskConcernIdentity } from '@/lib/domain/portal-metrics';
 import type { ConcernStatus } from '@/lib/domain/types';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import { StatusBadge, type BadgeTone } from '@/components/ui/badge';
@@ -74,6 +75,11 @@ export function TenantConcernsCard() {
           <ul className="divide-y divide-[var(--border-row)]">
             {visible.map((item) => {
               const statusMeta = STATUS_META[item.concern.status];
+              const identity = maskConcernIdentity(
+                item.concern,
+                item.tenant,
+                item.unit
+              );
               const priorityColor =
                 item.concern.priority === 'urgent'
                   ? 'bg-[var(--tint-red)]'
@@ -99,13 +105,18 @@ export function TenantConcernsCard() {
                         className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${priorityColor}`}
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-medium text-[var(--text-primary)] truncate">
-                          {item.concern.title}
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[14px] font-medium text-[var(--text-primary)] truncate">
+                            {item.concern.title}
+                          </span>
+                          {identity.isAnonymous && (
+                            <StatusBadge label="Anonymous" tone="neutral" />
+                          )}
                         </div>
                         <div className="mt-0.5 text-[13px] text-[var(--text-secondary)] truncate">
-                          {item.property.shortName} · Unit {item.unit.code}
-                          {item.tenant ? ` · ${item.tenant.fullName}` : ''} ·{' '}
-                          {item.concern.category}
+                          {identity.isAnonymous
+                            ? `${identity.reporterLabel} · ${item.property.shortName} · ${item.concern.category}`
+                            : `${item.property.shortName} · ${identity.unitLabel}${item.tenant ? ` · ${identity.reporterLabel}` : ''} · ${item.concern.category}`}
                         </div>
                       </div>
                     </div>
@@ -129,7 +140,7 @@ export function TenantConcernsCard() {
           Showing {visible.length} of {filtered.length}
         </span>
         <Link
-          href="/concerns"
+          href="/owner/concerns"
           className="inline-flex items-center gap-1 font-medium text-[var(--tint-blue-text)] hover:underline"
         >
           <span>Manage all concerns</span>
