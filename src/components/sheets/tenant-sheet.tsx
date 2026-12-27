@@ -327,7 +327,7 @@ export function TenantSheet({
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--border-separator)]">
               <div
-                className="h-full rounded-full transition-all"
+                className="h-full rounded-full transition-[width]"
                 style={{
                   width: `${capacityPct}%`,
                   backgroundColor: atCapacity
@@ -501,7 +501,7 @@ export function TenantSheet({
                   <input
                     id="tenant-email"
                     type="email"
-                    placeholder="camille@example.com"
+                    placeholder="camille.santos@mail.ph"
                     value={email}
                     disabled={atCapacity}
                     onChange={(e) => {
