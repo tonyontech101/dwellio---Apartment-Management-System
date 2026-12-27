@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarPlus, Check, CheckCircle2, XCircle } from 'lucide-react';
+import { CalendarPlus, Check, CheckCircle2, Search, X, XCircle } from 'lucide-react';
 import {
   formatDueCountdown,
   formatFullDate,
@@ -54,6 +54,7 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
 
   const [tab, setTab] = useState<LedgerTab>('invoices');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [invoiceQuery, setInvoiceQuery] = useState('');
   const [verificationFilter, setVerificationFilter] =
     useState<VerificationFilter>('all');
   const [rejectingId, setRejectingId] = useState<string | null>(null);
@@ -73,6 +74,25 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
     }
   }, [invoicesOnly]);
 
+  const unpaidByTenantId = useMemo(() => {
+    const map = new Map<
+      string,
+      { count: number; overdueCount: number; total: number }
+    >();
+    for (const item of metrics.unpaidInvoices) {
+      const prev = map.get(item.tenant.id) ?? {
+        count: 0,
+        overdueCount: 0,
+        total: 0,
+      };
+      prev.count += 1;
+      if (item.status === 'overdue') prev.overdueCount += 1;
+      prev.total += item.remaining;
+      map.set(item.tenant.id, prev);
+    }
+    return map;
+  }, [metrics.unpaidInvoices]);
+
   const filteredInvoices = useMemo(() => {
     const activeSet = metrics.allInvoices.filter(
       (i) =>
@@ -80,9 +100,20 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
         i.invoice.billingMonth === '2027-01' ||
         i.remaining > 0
     );
-    if (statusFilter === 'all') return activeSet;
-    return activeSet.filter((i) => i.status === statusFilter);
-  }, [metrics.allInvoices, metrics.currentBillingMonth, statusFilter]);
+    const byStatus =
+      statusFilter === 'all'
+        ? activeSet
+        : activeSet.filter((i) => i.status === statusFilter);
+    const q = invoiceQuery.trim().toLowerCase();
+    if (!q) return byStatus;
+    return byStatus.filter(
+      (i) =>
+        i.tenant.fullName.toLowerCase().includes(q) ||
+        i.unit.code.toLowerCase().includes(q) ||
+        i.property.name.toLowerCase().includes(q) ||
+        i.property.shortName.toLowerCase().includes(q)
+    );
+  }, [metrics.allInvoices, metrics.currentBillingMonth, statusFilter, invoiceQuery]);
 
   const latestTxByInvoiceId = useMemo(() => {
     const map = new Map<string, string>();
@@ -258,6 +289,43 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
             title="Rent invoices (Dec 2026 & upcoming)"
             subtitle={`${filteredInvoices.length} ${filteredInvoices.length === 1 ? 'invoice' : 'invoices'} · ${formatPHP(metrics.uncollectedTotal)} active uncollected balance`}
           />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-row)] px-5 py-3">
+            <div className="relative w-full max-w-md flex-1 min-w-[220px]">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+                strokeWidth={2}
+              />
+              <input
+                type="text"
+                role="searchbox"
+                value={invoiceQuery}
+                onChange={(e) => setInvoiceQuery(e.target.value)}
+                placeholder="Filter invoices by tenant, unit, or building..."
+                aria-label="Filter invoices by tenant"
+                className="h-10 w-full rounded-[10px] border border-[var(--border-control)] bg-[var(--bg-surface-secondary)] pl-10 pr-10 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] transition-colors hover:border-[var(--text-tertiary)] focus:border-[var(--tint-blue)] focus:bg-[var(--bg-surface)]"
+              />
+              {invoiceQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setInvoiceQuery('')}
+                  aria-label="Clear invoice search"
+                  className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+              )}
+            </div>
+            {invoiceQuery.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => setInvoiceQuery('')}
+                className="text-[13px] font-medium text-[var(--tint-blue-text)] hover:underline cursor-pointer"
+              >
+                Show all tenants
+              </button>
+            )}
+          </div>
           <div className="overflow-x-auto border-t border-[var(--border-row)]">
             {filteredInvoices.length === 0 ? (
               <div className="p-5">
@@ -280,14 +348,33 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
                   {filteredInvoices.map((item) => {
                     const statusMeta = INVOICE_STATUS_META[item.status];
                     const receiptTxId = latestTxByInvoiceId.get(item.invoice.id);
+                    const tenantUnpaid = unpaidByTenantId.get(item.tenant.id);
+                    const hasMultipleUnpaid =
+                      tenantUnpaid !== undefined && tenantUnpaid.count >= 2;
                     return (
                       <tr
                         key={item.invoice.id}
                         className="hover:bg-[var(--bg-surface-secondary)] transition-colors"
                       >
                         <td className="py-3 pl-5 pr-3">
-                          <div className="font-medium text-[var(--text-primary)]">
-                            {item.tenant.fullName}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-[var(--text-primary)]">
+                              {item.tenant.fullName}
+                            </span>
+                            {hasMultipleUnpaid && (
+                              <button
+                                type="button"
+                                onClick={() => setInvoiceQuery(item.tenant.fullName)}
+                                title={`Filter all bills for ${item.tenant.fullName} (${formatPHP(tenantUnpaid.total)} unpaid)`}
+                                className={`num inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium cursor-pointer transition-opacity hover:opacity-80 ${
+                                  tenantUnpaid.overdueCount > 0
+                                    ? 'bg-[var(--status-red-bg)] text-[var(--status-red-text)]'
+                                    : 'bg-[var(--status-orange-bg)] text-[var(--status-orange-text)]'
+                                }`}
+                              >
+                                {tenantUnpaid.count} unpaid bills
+                              </button>
+                            )}
                           </div>
                           <div className="text-[13px] text-[var(--text-secondary)]">
                             {item.property.shortName} · Unit {item.unit.code}

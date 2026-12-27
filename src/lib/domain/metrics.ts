@@ -115,6 +115,88 @@ export function getActiveTenantForUnit(
   return tenants.find((t) => t.unitId === unitId && t.status === 'active');
 }
 
+export interface TenantBillingSummary {
+  totalInvoices: number;
+  unpaidCount: number;
+  overdueCount: number;
+  pendingCount: number;
+  upcomingCount: number;
+  unpaidTotal: number;
+  overdueTotal: number;
+  dueNowCount: number;
+  dueNowTotal: number;
+  standing: InvoiceStatus | 'unbilled';
+}
+
+export function summarizeTenantBilling(
+  invoices: RentInvoice[],
+  referenceDate: string,
+  currentBillingMonth: string = CURRENT_BILLING_MONTH
+): TenantBillingSummary {
+  if (invoices.length === 0) {
+    return {
+      totalInvoices: 0,
+      unpaidCount: 0,
+      overdueCount: 0,
+      pendingCount: 0,
+      upcomingCount: 0,
+      unpaidTotal: 0,
+      overdueTotal: 0,
+      dueNowCount: 0,
+      dueNowTotal: 0,
+      standing: 'unbilled',
+    };
+  }
+
+  let overdueCount = 0;
+  let pendingCount = 0;
+  let upcomingCount = 0;
+  let unpaidTotal = 0;
+  let overdueTotal = 0;
+  let dueNowTotal = 0;
+
+  for (const inv of invoices) {
+    const remaining = Math.max(0, inv.amountDue - inv.amountPaid);
+    if (remaining === 0) continue;
+    const status = deriveInvoiceStatus(inv, referenceDate, currentBillingMonth);
+    unpaidTotal += remaining;
+    if (status === 'overdue') {
+      overdueCount++;
+      overdueTotal += remaining;
+      dueNowTotal += remaining;
+    } else if (status === 'pending') {
+      pendingCount++;
+      dueNowTotal += remaining;
+    } else if (status === 'upcoming') {
+      upcomingCount++;
+    }
+  }
+
+  const dueNowCount = overdueCount + pendingCount;
+  const unpaidCount = dueNowCount + upcomingCount;
+  const standing: InvoiceStatus | 'unbilled' =
+    overdueCount > 0
+      ? 'overdue'
+      : pendingCount > 0
+        ? 'pending'
+        : upcomingCount > 0
+          ? 'upcoming'
+          : 'paid';
+
+  return {
+    totalInvoices: invoices.length,
+    unpaidCount,
+    overdueCount,
+    pendingCount,
+    upcomingCount,
+    unpaidTotal,
+    overdueTotal,
+    dueNowCount,
+    dueNowTotal,
+    standing,
+  };
+}
+
 export function deriveInvoiceStatus(
   invoice: RentInvoice,
   referenceDate: string,

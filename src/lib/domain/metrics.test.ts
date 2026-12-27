@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createSeedState, CURRENT_BILLING_MONTH, REFERENCE_DATE } from './seed';
-import { deriveInvoiceStatus, selectDashboardMetrics } from './metrics';
+import {
+  deriveInvoiceStatus,
+  selectDashboardMetrics,
+  summarizeTenantBilling,
+} from './metrics';
 import { dwellioReducer, parseStoredState } from './reducer';
 import type { RentInvoice } from './types';
 
@@ -166,5 +170,66 @@ describe('dwellioReducer', () => {
 
     const fallback = parseStoredState('{bad-json');
     expect(fallback.units).toHaveLength(36);
+  });
+});
+
+describe('summarizeTenantBilling', () => {
+  const makeInv = (overrides: Partial<RentInvoice>): RentInvoice => ({
+    id: 'inv-1',
+    propertyId: 'prop-acacia',
+    unitId: 'unit-ac-204',
+    tenantId: 'ten-09',
+    billingMonth: CURRENT_BILLING_MONTH,
+    dueDate: '2026-12-15',
+    amountDue: 28000,
+    amountPaid: 0,
+    ...overrides,
+  });
+
+  it('returns unbilled when a tenant has no invoices', () => {
+    const summary = summarizeTenantBilling([], REFERENCE_DATE);
+    expect(summary.standing).toBe('unbilled');
+    expect(summary.unpaidCount).toBe(0);
+    expect(summary.unpaidTotal).toBe(0);
+  });
+
+  it('aggregates multiple unpaid bills across overdue, pending, and upcoming months', () => {
+    const invoices: RentInvoice[] = [
+      makeInv({ id: 'inv-oct', billingMonth: '2026-10', dueDate: '2026-10-15', amountPaid: 28000 }),
+      makeInv({ id: 'inv-nov', billingMonth: '2026-11', dueDate: '2026-11-15', amountPaid: 0 }),
+      makeInv({ id: 'inv-dec', billingMonth: '2026-12', dueDate: '2026-12-15', amountPaid: 14000 }),
+      makeInv({ id: 'inv-jan', billingMonth: '2027-01', dueDate: '2027-01-15', amountPaid: 0 }),
+    ];
+    const summary = summarizeTenantBilling(invoices, REFERENCE_DATE);
+    expect(summary.standing).toBe('overdue');
+    expect(summary.overdueCount).toBe(2);
+    expect(summary.pendingCount).toBe(0);
+    expect(summary.upcomingCount).toBe(1);
+    expect(summary.unpaidCount).toBe(3);
+    expect(summary.overdueTotal).toBe(42000);
+    expect(summary.dueNowCount).toBe(2);
+    expect(summary.dueNowTotal).toBe(42000);
+    expect(summary.unpaidTotal).toBe(70000);
+  });
+
+  it('prioritizes pending over upcoming and returns paid when all bills are settled', () => {
+    const pendingPlusUpcoming = summarizeTenantBilling(
+      [
+        makeInv({ id: 'inv-dec', billingMonth: '2026-12', dueDate: '2026-12-28', amountPaid: 0 }),
+        makeInv({ id: 'inv-jan', billingMonth: '2027-01', dueDate: '2027-01-28', amountPaid: 0 }),
+      ],
+      REFERENCE_DATE
+    );
+    expect(pendingPlusUpcoming.standing).toBe('pending');
+    expect(pendingPlusUpcoming.unpaidCount).toBe(2);
+    expect(pendingPlusUpcoming.unpaidTotal).toBe(56000);
+
+    const allPaid = summarizeTenantBilling(
+      [makeInv({ id: 'inv-dec', amountPaid: 28000 })],
+      REFERENCE_DATE
+    );
+    expect(allPaid.standing).toBe('paid');
+    expect(allPaid.unpaidCount).toBe(0);
+    expect(allPaid.unpaidTotal).toBe(0);
   });
 });

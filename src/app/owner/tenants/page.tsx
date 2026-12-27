@@ -4,9 +4,8 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, X } from 'lucide-react';
 import { formatFullDate, formatPHP } from '@/lib/domain/format';
-import { deriveInvoiceStatus } from '@/lib/domain/metrics';
-import { CURRENT_BILLING_MONTH } from '@/lib/domain/seed';
-import type { InvoiceStatus, TenantStatus } from '@/lib/domain/types';
+import { summarizeTenantBilling, type TenantBillingSummary } from '@/lib/domain/metrics';
+import type { TenantStatus } from '@/lib/domain/types';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import { StatusBadge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -23,6 +22,7 @@ export default function OwnerTenantsPage() {
   } = useDwellio();
   const [tab, setTab] = useState<TenantStatus>('active');
   const [query, setQuery] = useState('');
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
 
   const capacityPercent =
     activePlan.maxTenants > 0
@@ -36,14 +36,15 @@ export default function OwnerTenantsPage() {
         ? 'bg-[var(--tint-orange)]'
         : 'bg-[var(--tint-blue)]';
 
-  const { scopedActiveCount, scopedPastCount, rows } = useMemo(() => {
+  const { scopedActiveCount, scopedPastCount, unpaidActiveCount, rows } = useMemo(() => {
     const propMap = new Map(state.properties.map((p) => [p.id, p]));
     const unitMap = new Map(state.units.map((u) => [u.id, u]));
-    const decInvByTenant = new Map(
-      state.invoices
-        .filter((i) => i.billingMonth === CURRENT_BILLING_MONTH)
-        .map((i) => [i.tenantId, i])
-    );
+    const invoicesByTenant = new Map<string, typeof state.invoices>();
+    for (const inv of state.invoices) {
+      const list = invoicesByTenant.get(inv.tenantId);
+      if (list) list.push(inv);
+      else invoicesByTenant.set(inv.tenantId, [inv]);
+    }
 
     const scopedTenants = state.tenants.filter(
       (t) => scope === 'all' || t.propertyId === scope
@@ -53,20 +54,27 @@ export default function OwnerTenantsPage() {
 
     const q = query.trim().toLowerCase();
 
-    const mapped = scopedTenants
+    const enriched = scopedTenants
       .filter((t) => t.status === tab)
       .map((tenant) => {
         const property = propMap.get(tenant.propertyId);
         const unit = unitMap.get(tenant.unitId);
         if (!property || !unit) return null;
-        const decInv = decInvByTenant.get(tenant.id);
-        const status: InvoiceStatus | null = decInv
-          ? deriveInvoiceStatus(decInv, state.referenceDate)
-          : null;
-        return { tenant, property, unit, status };
+        const billing: TenantBillingSummary = summarizeTenantBilling(
+          invoicesByTenant.get(tenant.id) ?? [],
+          state.referenceDate
+        );
+        return { tenant, property, unit, billing };
       })
-      .filter((row): row is NonNullable<typeof row> => row !== null)
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
+    const unpaidCountTotal = enriched.filter((r) => r.billing.unpaidCount > 0).length;
+
+    const mapped = enriched
       .filter((row) => {
+        if (tab === 'active' && unpaidOnly && row.billing.unpaidCount === 0) {
+          return false;
+        }
         if (!q) return true;
         return (
           row.tenant.fullName.toLowerCase().includes(q) ||
@@ -82,15 +90,25 @@ export default function OwnerTenantsPage() {
             a.tenant.movedOutAt ?? ''
           );
         }
+        if (unpaidOnly) {
+          if (b.billing.overdueCount !== a.billing.overdueCount) {
+            return b.billing.overdueCount - a.billing.overdueCount;
+          }
+          if (b.billing.unpaidCount !== a.billing.unpaidCount) {
+            return b.billing.unpaidCount - a.billing.unpaidCount;
+          }
+          return b.billing.unpaidTotal - a.billing.unpaidTotal;
+        }
         return a.tenant.fullName.localeCompare(b.tenant.fullName);
       });
 
     return {
       scopedActiveCount: activeCount,
       scopedPastCount: pastCount,
+      unpaidActiveCount: unpaidCountTotal,
       rows: mapped,
     };
-  }, [state, scope, tab, query]);
+  }, [state, scope, tab, query, unpaidOnly]);
 
   return (
     <div className="space-y-4">
@@ -189,24 +207,45 @@ export default function OwnerTenantsPage() {
             )}
           </div>
 
-          {query.trim().length > 0 && (
-            <div className="flex items-center gap-2.5 text-[13px] text-[var(--text-secondary)]">
-              <span className="num">
-                Showing{' '}
-                <strong className="font-semibold text-[var(--text-primary)]">
-                  {rows.length}
-                </strong>{' '}
-                of {tab === 'active' ? scopedActiveCount : scopedPastCount}
-              </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {tab === 'active' && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
-                className="font-medium text-[var(--tint-blue-text)] hover:underline cursor-pointer"
+                onClick={() => setUnpaidOnly((prev) => !prev)}
+                aria-pressed={unpaidOnly}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-[8px] border px-3 text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  unpaidOnly
+                    ? 'border-[var(--tint-blue)] bg-[var(--tint-blue-soft)] text-[var(--tint-blue-text)]'
+                    : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                Clear
+                <span>Unpaid bills</span>
+                <span className="num text-[12px]">{unpaidActiveCount}</span>
               </button>
-            </div>
-          )}
+            )}
+
+            {(query.trim().length > 0 || (tab === 'active' && unpaidOnly)) && (
+              <div className="flex items-center gap-2.5 text-[13px] text-[var(--text-secondary)]">
+                <span className="num">
+                  Showing{' '}
+                  <strong className="font-semibold text-[var(--text-primary)]">
+                    {rows.length}
+                  </strong>{' '}
+                  of {tab === 'active' ? scopedActiveCount : scopedPastCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setUnpaidOnly(false);
+                  }}
+                  className="font-medium text-[var(--tint-blue-text)] hover:underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="overflow-x-auto border-t border-[var(--border-row)]">
@@ -231,66 +270,118 @@ export default function OwnerTenantsPage() {
                   <th scope="col" className="py-2.5 px-3 text-right hidden lg:table-cell">Deposit</th>
                   <th scope="col" className="py-2.5 px-3 hidden md:table-cell">Lease end</th>
                   <th scope="col" className="py-2.5 px-3 text-right">Monthly rent</th>
-                  <th scope="col" className="py-2.5 pl-3 pr-5 text-right">Dec standing</th>
+                  <th scope="col" className="py-2.5 pl-3 pr-5 text-right">Billing standing</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-row)]">
-                {rows.map(({ tenant, property, unit, status }) => (
-                  <tr
-                    key={tenant.id}
-                    tabIndex={0}
-                    onClick={() =>
-                      openSheet({ type: 'tenant-inspector', tenantId: tenant.id })
+                {rows.map(({ tenant, property, unit, billing }) => {
+                  const standingBadge = (() => {
+                    if (billing.standing === 'overdue') {
+                      return {
+                        label:
+                          billing.overdueCount > 1
+                            ? `${billing.overdueCount} overdue`
+                            : 'Overdue',
+                        tone: 'red' as const,
+                        dot: true,
+                      };
                     }
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openSheet({ type: 'tenant-inspector', tenantId: tenant.id });
+                    if (billing.standing === 'pending') {
+                      return {
+                        label:
+                          billing.pendingCount > 1
+                            ? `${billing.pendingCount} pending`
+                            : 'Pending',
+                        tone: 'orange' as const,
+                        dot: true,
+                      };
+                    }
+                    if (billing.standing === 'upcoming') {
+                      return {
+                        label:
+                          billing.upcomingCount > 1
+                            ? `${billing.upcomingCount} upcoming`
+                            : 'Upcoming',
+                        tone: 'blue' as const,
+                        dot: false,
+                      };
+                    }
+                    if (billing.standing === 'paid') {
+                      return { label: 'Paid', tone: 'green' as const, dot: false };
+                    }
+                    return { label: 'Unbilled', tone: 'neutral' as const, dot: false };
+                  })();
+
+                  const unpaidSubline =
+                    billing.unpaidCount > 1
+                      ? `${billing.unpaidCount} unpaid · ${formatPHP(billing.unpaidTotal)}`
+                      : billing.unpaidCount === 1
+                        ? billing.standing === 'upcoming'
+                          ? `${formatPHP(billing.unpaidTotal)} next cycle`
+                          : `${formatPHP(billing.unpaidTotal)} unpaid`
+                        : null;
+
+                  return (
+                    <tr
+                      key={tenant.id}
+                      tabIndex={0}
+                      onClick={() =>
+                        openSheet({ type: 'tenant-inspector', tenantId: tenant.id })
                       }
-                    }}
-                    className="hover:bg-[var(--bg-surface-secondary)] cursor-pointer transition-colors"
-                  >
-                    <td className="py-3 pl-5 pr-3">
-                      <div className="font-medium text-[var(--text-primary)]">
-                        {tenant.fullName}
-                      </div>
-                      <div className="num text-[13px] text-[var(--text-secondary)]">
-                        {tenant.phone}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 text-[var(--text-primary)]">
-                      <div>{property.name}</div>
-                      <div className="num text-[13px] text-[var(--text-secondary)]">
-                        Unit {unit.code} · {unit.type}
-                      </div>
-                    </td>
-                    <td className="num py-3 px-3 text-right text-[var(--text-secondary)] hidden lg:table-cell">
-                      {formatPHP(tenant.depositAmount)}
-                    </td>
-                    <td className="num py-3 px-3 text-[var(--text-secondary)] hidden md:table-cell">
-                      {formatFullDate(tenant.leaseEnd)}
-                    </td>
-                    <td className="num py-3 px-3 text-right font-medium text-[var(--text-primary)]">
-                      {formatPHP(unit.monthlyRent)}
-                    </td>
-                    <td className="py-3 pl-3 pr-5 text-right">
-                      {status ? (
-                        <StatusBadge
-                          label={status.charAt(0).toUpperCase() + status.slice(1)}
-                          tone={
-                            status === 'paid'
-                              ? 'green'
-                              : status === 'overdue'
-                                ? 'red'
-                                : 'orange'
-                          }
-                        />
-                      ) : (
-                        <StatusBadge label="Unbilled" tone="neutral" />
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openSheet({ type: 'tenant-inspector', tenantId: tenant.id });
+                        }
+                      }}
+                      className="hover:bg-[var(--bg-surface-secondary)] cursor-pointer transition-colors"
+                    >
+                      <td className="py-3 pl-5 pr-3">
+                        <div className="font-medium text-[var(--text-primary)]">
+                          {tenant.fullName}
+                        </div>
+                        <div className="num text-[13px] text-[var(--text-secondary)]">
+                          {tenant.phone}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-[var(--text-primary)]">
+                        <div>{property.name}</div>
+                        <div className="num text-[13px] text-[var(--text-secondary)]">
+                          Unit {unit.code} · {unit.type}
+                        </div>
+                      </td>
+                      <td className="num py-3 px-3 text-right text-[var(--text-secondary)] hidden lg:table-cell">
+                        {formatPHP(tenant.depositAmount)}
+                      </td>
+                      <td className="num py-3 px-3 text-right md:text-left text-[var(--text-secondary)] hidden md:table-cell">
+                        {formatFullDate(tenant.leaseEnd)}
+                      </td>
+                      <td className="num py-3 px-3 text-right font-medium text-[var(--text-primary)]">
+                        {formatPHP(unit.monthlyRent)}
+                      </td>
+                      <td className="py-3 pl-3 pr-5 text-right">
+                        <div className="inline-flex flex-col items-end gap-0.5">
+                          <StatusBadge
+                            label={standingBadge.label}
+                            tone={standingBadge.tone}
+                            dot={standingBadge.dot}
+                          />
+                          {unpaidSubline && (
+                            <span
+                              className={`num text-[12px] ${
+                                billing.unpaidCount > 1
+                                  ? 'font-medium text-[var(--text-primary)]'
+                                  : 'text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              {unpaidSubline}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           ) : (
