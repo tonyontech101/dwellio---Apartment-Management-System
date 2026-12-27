@@ -186,6 +186,54 @@ const HISTORICAL_RENT_CREDITS: Record<string, { amount: number; reason: string }
   '2026-10:unit-ma-103': { amount: 4500, reason: 'Electrical repairs' },
 };
 
+// Target monthly collected rent (PHP) for 2026 dummy portfolio data.
+const MONTHLY_COLLECTED_TARGETS: Record<number, number> = {
+  1: 580_000,
+  2: 500_000,
+  3: 470_000,
+  4: 440_000,
+  5: 400_000,
+  6: 380_000,
+  7: 365_000,
+  8: 350_000,
+  9: 300_000,
+  10: 260_000,
+  11: 220_000,
+  12: 180_000,
+};
+
+function allocateToTarget(
+  weights: number[],
+  target: number,
+  step = 100
+): number[] {
+  if (weights.length === 0) return [];
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+  const totalUnits = Math.round(target / step);
+  const exacts = weights.map((w) => (w / totalWeight) * totalUnits);
+  const floors = exacts.map((v) => Math.max(1, Math.floor(v)));
+  const diff = totalUnits - floors.reduce((sum, v) => sum + v, 0);
+
+  if (diff > 0) {
+    const order = exacts
+      .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+      .sort((a, b) => b.frac - a.frac || a.i - b.i);
+    for (let k = 0; k < diff; k++) {
+      floors[order[k % order.length].i] += 1;
+    }
+  } else if (diff < 0) {
+    const order = exacts
+      .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+      .sort((a, b) => a.frac - b.frac || a.i - b.i);
+    for (let k = 0; k < Math.abs(diff); k++) {
+      const idx = order[k % order.length].i;
+      if (floors[idx] > 1) floors[idx] -= 1;
+    }
+  }
+
+  return floors.map((units) => units * step);
+}
+
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
@@ -229,16 +277,27 @@ export function createSeedState(): DwellioState {
   for (let month = 1; month <= 11; month++) {
     const billingMonth = `${CURRENT_YEAR}-${pad2(month)}`;
     const maxDay = new Date(Date.UTC(billingYear, month, 0)).getUTCDate();
+    const activeEntries = TENANT_SPECS.map((spec, idx) => ({ spec, idx })).filter(
+      ({ spec }) => month >= spec.startMonthIndex
+    );
+    const weights = activeEntries.map(({ spec }) => {
+      const unit = unitById.get(spec.unitId)!;
+      const credit = HISTORICAL_RENT_CREDITS[`${billingMonth}:${unit.id}`];
+      return Math.max(1000, unit.monthlyRent - (credit?.amount ?? 0));
+    });
+    const allocatedRents = allocateToTarget(
+      weights,
+      MONTHLY_COLLECTED_TARGETS[month]
+    );
 
-    TENANT_SPECS.forEach((spec, idx) => {
-      if (month < spec.startMonthIndex) return;
+    activeEntries.forEach(({ spec, idx }, entryIdx) => {
       const unit = unitById.get(spec.unitId)!;
       const tenant = tenantByUnitId.get(spec.unitId)!;
       const dueDay = Math.min(spec.rentDueDay, maxDay);
       const dueDate = `${billingMonth}-${pad2(dueDay)}`;
       const invoiceId = `inv-${billingMonth}-${unit.id}`;
       const credit = HISTORICAL_RENT_CREDITS[`${billingMonth}:${unit.id}`];
-      const rentDue = unit.monthlyRent - (credit?.amount ?? 0);
+      const rentDue = allocatedRents[entryIdx]!;
 
       invoices.push({
         id: invoiceId,
@@ -288,6 +347,26 @@ export function createSeedState(): DwellioState {
     'unit-ma-201': '2026-12-22T09:50:00+08:00',
   };
 
+  const decPartialPaidTotal = Array.from(DEC_OVERDUE_UNITS.values()).reduce(
+    (sum, cfg) => sum + cfg.partialPaid,
+    0
+  );
+  const decPaidEntries = TENANT_SPECS.filter(
+    (spec) =>
+      !DEC_OVERDUE_UNITS.has(spec.unitId) && !DEC_PENDING_UNITS.has(spec.unitId)
+  );
+  const decPaidTarget = Math.max(
+    0,
+    MONTHLY_COLLECTED_TARGETS[12] - decPartialPaidTotal
+  );
+  const decPaidAllocations = allocateToTarget(
+    decPaidEntries.map((spec) => unitById.get(spec.unitId)!.monthlyRent),
+    decPaidTarget
+  );
+  const decPaidAmountByUnitId = new Map<string, number>(
+    decPaidEntries.map((spec, i) => [spec.unitId, decPaidAllocations[i]!])
+  );
+
   TENANT_SPECS.forEach((spec, idx) => {
     const unit = unitById.get(spec.unitId)!;
     const tenant = tenantByUnitId.get(spec.unitId)!;
@@ -298,7 +377,11 @@ export function createSeedState(): DwellioState {
     const dueDate = `${CURRENT_BILLING_MONTH}-${pad2(dueDay)}`;
     const invoiceId = `inv-${CURRENT_BILLING_MONTH}-${unit.id}`;
 
-    let amountPaid = unit.monthlyRent;
+    const amountDue =
+      overdueCfg || pendingDay !== undefined
+        ? unit.monthlyRent
+        : decPaidAmountByUnitId.get(unit.id) ?? unit.monthlyRent;
+    let amountPaid = amountDue;
     if (overdueCfg) {
       amountPaid = overdueCfg.partialPaid;
     } else if (pendingDay !== undefined) {
@@ -312,7 +395,7 @@ export function createSeedState(): DwellioState {
       tenantId: tenant.id,
       billingMonth: CURRENT_BILLING_MONTH,
       dueDate,
-      amountDue: unit.monthlyRent,
+      amountDue,
       amountPaid,
     });
 

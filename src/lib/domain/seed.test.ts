@@ -57,6 +57,33 @@ describe('createSeedState', () => {
     }
   });
 
+  it('seeds exact monthly collected totals from Jan (₱580k) down to Dec (₱180k)', () => {
+    const state = createSeedState();
+    const expectedCollected = [
+      580_000,
+      500_000,
+      470_000,
+      440_000,
+      400_000,
+      380_000,
+      365_000,
+      350_000,
+      300_000,
+      260_000,
+      220_000,
+      180_000,
+    ];
+
+    const actualCollected = expectedCollected.map((_, index) => {
+      const billingMonth = `2026-${String(index + 1).padStart(2, '0')}`;
+      return state.invoices
+        .filter((inv) => inv.billingMonth === billingMonth)
+        .reduce((sum, inv) => sum + inv.amountPaid, 0);
+    });
+
+    expect(actualCollected).toEqual(expectedCollected);
+  });
+
   it('includes 4 overdue and 3 pending invoices in December 2026 plus 5 January 2027 upcoming bills', () => {
     const state = createSeedState();
     const dec = state.invoices.filter((i) => i.billingMonth === CURRENT_BILLING_MONTH);

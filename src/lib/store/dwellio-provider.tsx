@@ -70,7 +70,7 @@ import type {
   VerifyPaymentSubmissionPayload,
 } from '@/lib/domain/types';
 
-const STORAGE_KEY = 'dwellio.store.v3';
+const STORAGE_KEY = 'dwellio.store.v4';
 const AUTH_KEY = 'dwellio.auth.v1';
 const THEME_KEY = 'dwellio.theme.v1';
 const DEFAULT_STAFF_ID = 'staff-01';
