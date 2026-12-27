@@ -1,8 +1,17 @@
 # Dwellio — Apartment Management System (SaaS)
 
-**Dwellio** is a multi-role apartment and rental property management SaaS web application built with **Next.js (App Router)**, **TypeScript**, and **Tailwind CSS v4**, designed following **Apple Human Interface Guidelines (HIG)** with Light, Dark, and System appearance support and Philippine Peso (`₱`) financial precision.
+## System Summary
 
-It separates workflows across four distinct authority portals—**Property Owner**, **Staff**, **Tenant**, and **Super Admin**—backed by a mathematically reconciled local domain engine persisted in `localStorage` so cross-portal actions update live without requiring an external database to run.
+**Dwellio** is a subscription-based **Apartment Management System (SaaS)** designed to digitalize and simplify daily operations for apartments, boarding houses, dormitories, and multi-building rental properties.
+
+Instead of tracking leases, rent payments, expenses, and maintenance requests across spreadsheets and chat messages, Dwellio brings every stakeholder into one centralized platform with strict role-based separation:
+
+* **Property Owners** monitor real-time occupancy, monthly/annual revenue, operating expenses, and net profit, generate monthly rent bills, manage rooms and leases, configure staff permissions, and oversee subscription limits.
+* **Staff** handle day-to-day property operations—verifying online rent submissions, resolving maintenance issues, and sending building notices—scoped strictly to their assigned buildings and granted permissions.
+* **Tenants** access a private resident portal to check lease details and balances, submit online rent payments (`GCash`, `Maya`, `BDO`, `BPI`), review settled receipts, receive reminders, and report maintenance issues or **anonymous concerns**.
+* **Super Admins** oversee the SaaS platform itself—monitoring subscribed landlord organizations, recurring revenue (MRR/ARR), subscription capacity limits, and platform-wide audit activity.
+
+Built with **Next.js (App Router)**, **TypeScript**, and **Tailwind CSS v4** following **Apple Human Interface Guidelines (HIG)**, this frontend-first build runs locally with a deterministic, mathematically reconciled Philippine Peso (`₱`) portfolio persisted in `localStorage` so cross-portal workflows update live with zero external setup.
 
 ---
 
