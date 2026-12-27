@@ -147,7 +147,7 @@ export default function PortalLauncherPage() {
       </header>
 
       {/* Main Centered Launcher */}
-      <main className="mx-auto flex w-full max-w-[1080px] flex-1 flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto flex w-full max-w-[1080px] flex-1 flex-col justify-center px-5 py-8 sm:px-6 sm:py-10">
         <div className="mb-6">
           <h1 className="text-[24px] sm:text-[28px] font-semibold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
             Select a workspace portal
@@ -352,6 +352,10 @@ export default function PortalLauncherPage() {
                   </div>
                 </div>
               )}
+
+              <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                Pay rent online via GCash, Maya, or bank transfer, review settled receipts, and report maintenance issues or anonymous concerns.
+              </p>
             </div>
 
             <div className="mt-5 border-t border-[var(--border-row)] pt-4">
@@ -414,7 +418,7 @@ export default function PortalLauncherPage() {
 
       {/* Quiet Footer */}
       <footer className="border-t border-[var(--border-separator)] bg-[var(--bg-canvas)]">
-        <div className="mx-auto flex w-full max-w-[1080px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 text-[13px] text-[var(--text-secondary)]">
+        <div className="mx-auto flex w-full max-w-[1080px] flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6 text-[13px] text-[var(--text-secondary)]">
           <span>
             Local demo environment · All portals share live persisted state
           </span>

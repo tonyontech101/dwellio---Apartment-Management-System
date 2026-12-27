@@ -211,7 +211,7 @@ export function PortalFrame({
         </nav>
 
         {sidebarExtra && (
-          <div className="mt-5 border-t border-[var(--border-separator)] px-2.5 pt-4">
+          <div className="mt-5 border-t border-[var(--border-separator)] px-4 pt-4">
             {sidebarExtra}
           </div>
         )}
@@ -296,7 +296,7 @@ export function PortalFrame({
       <div className="flex min-w-0 flex-1 flex-col lg:pl-[240px]">
         {/* Sticky Unified Toolbar */}
         <header className="sticky top-0 z-20 border-b border-[var(--border-separator)] bg-[var(--bg-canvas)]">
-          <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -324,7 +324,7 @@ export function PortalFrame({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-5 py-5 sm:px-6 sm:py-6">
           {children}
         </main>
       </div>

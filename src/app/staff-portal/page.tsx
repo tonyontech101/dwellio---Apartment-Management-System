@@ -200,7 +200,7 @@ export default function StaffOverviewPage() {
       </Card>
 
       {/* Band 2: 2-Column Balanced Operational Pair */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         {/* Left: Pending Payment Verifications Preview */}
         <Card className="flex flex-col">
           <CardHeader

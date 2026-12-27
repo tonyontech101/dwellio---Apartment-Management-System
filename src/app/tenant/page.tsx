@@ -172,7 +172,7 @@ export default function TenantHomePage() {
       </Card>
 
       {/* Band 2: Unpaid Bills & Pending Submissions + Recent Receipts */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         {/* Left: Unpaid Bills & Pending Submissions */}
         <Card className="flex flex-col">
           <CardHeader

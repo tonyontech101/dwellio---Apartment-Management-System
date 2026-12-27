@@ -119,9 +119,9 @@ export default function AdminOverviewPage() {
       </Card>
 
       {/* Band 2: Plan Revenue Breakdown + Capacity Alerts (Balanced 12-Col Split) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-stretch">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
         {/* Left: Revenue & Adoption by Subscription Plan */}
-        <Card className="flex h-full flex-col xl:col-span-7">
+        <Card className="flex flex-col xl:col-span-7">
           <CardHeader
             title="Revenue & adoption by subscription plan"
             subtitle="Active MRR contribution, subscriber count, and managed tenants across all 4 SaaS tiers"
