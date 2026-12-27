@@ -1,78 +1,100 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { useDwellio } from '@/lib/store/dwellio-provider';
-import { FinancialStrip } from '@/components/dashboard/financial-strip';
-import { OccupancyMatrix } from '@/components/dashboard/occupancy-matrix';
-import { PendingOverdueCard } from '@/components/dashboard/pending-overdue-card';
-import { RecentTransactionsCard } from '@/components/dashboard/recent-transactions-card';
+import { ChevronRight } from 'lucide-react';
 import { RevenueChart } from '@/components/dashboard/revenue-chart';
-import { TenantConcernsCard } from '@/components/dashboard/tenant-concerns-card';
-import { UpcomingDuesCard } from '@/components/dashboard/upcoming-dues-card';
-import { StatusBadge } from '@/components/ui/badge';
+import { Building2, Home, Layers, Occupancy, Users } from '@/components/shell/nav-icons';
+import { StatusBadge, type BadgeTone } from '@/components/ui/badge';
+import { Card, CardHeader } from '@/components/ui/card';
+import { formatPercent } from '@/lib/domain/format';
+import { useDwellio } from '@/lib/store/dwellio-provider';
+
+interface DashboardAction {
+  count: number;
+  label: string;
+  href: string;
+  tone: BadgeTone;
+}
 
 export default function OwnerDashboardPage() {
-  const { pendingVerificationsCount } = useDwellio();
+  const { pendingVerificationsCount, metrics } = useDwellio();
+  const { occupancy } = metrics;
+  const actions: DashboardAction[] = [
+    {
+      count: metrics.overdueCount,
+      label: metrics.overdueCount === 1 ? 'Overdue invoice' : 'Overdue invoices',
+      href: '/owner/payments?status=overdue',
+      tone: 'red',
+    },
+    {
+      count: pendingVerificationsCount,
+      label: pendingVerificationsCount === 1 ? 'Payment awaiting approval' : 'Payments awaiting approval',
+      href: '/owner/payments?tab=verifications&status=pending_verification',
+      tone: 'orange',
+    },
+    {
+      count: metrics.openConcernsCount,
+      label: metrics.openConcernsCount === 1 ? 'Open tenant concern' : 'Open tenant concerns',
+      href: '/owner/concerns?status=open',
+      tone: 'orange',
+    },
+    {
+      count: occupancy.maintenanceUnits,
+      label: occupancy.maintenanceUnits === 1 ? 'Unit under maintenance' : 'Units under maintenance',
+      href: '/owner/properties',
+      tone: 'blue',
+    },
+  ];
+  const activeActions = actions.filter((action) => action.count > 0);
+  const portfolio = [
+    { label: 'Properties', value: metrics.propertyCount, icon: Building2 },
+    { label: 'Total units', value: occupancy.totalUnits, icon: Layers },
+    { label: 'Occupied', value: occupancy.occupiedUnits, icon: Users },
+    { label: 'Vacant', value: occupancy.vacantUnits, icon: Home },
+    { label: 'Occupancy', value: formatPercent(occupancy.rate), icon: Occupancy },
+  ];
 
   return (
-    <div className="space-y-4">
-      {pendingVerificationsCount > 0 && (
-        <div
-          role="region"
-          aria-label="Pending payment verifications"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--border-separator)] bg-[var(--bg-surface)] px-5 py-3"
-        >
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <StatusBadge
-              label={`${pendingVerificationsCount} pending`}
-              tone="orange"
-              dot
-            />
-            <p className="text-[13px] text-[var(--text-primary)]">
-              <strong className="num font-semibold">
-                {pendingVerificationsCount}
-              </strong>{' '}
-              tenant online payment{' '}
-              {pendingVerificationsCount === 1 ? 'submission awaits' : 'submissions await'}{' '}
-              verification before posting to the ledger.
-            </p>
-          </div>
-          <Link
-            href="/owner/payments?tab=verifications"
-            className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--tint-blue-text)] hover:underline whitespace-nowrap shrink-0"
-          >
-            <span>Review in Payments</span>
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-          </Link>
-        </div>
-      )}
-
-      {/* Band 1: Real-time Financial & Occupancy Overview */}
-      <FinancialStrip />
-
-      {/* Band 2: Revenue Analytics & Room Occupancy Matrix */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="xl:col-span-8 flex flex-col [&>*]:flex-1">
-          <RevenueChart />
-        </div>
-        <div className="xl:col-span-4 flex flex-col [&>*]:flex-1">
-          <OccupancyMatrix />
-        </div>
-      </div>
-
-      {/* Band 3: Payment Queues */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <PendingOverdueCard />
-        <UpcomingDuesCard />
-      </div>
-
-      {/* Band 4: Activity & Operations */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <RecentTransactionsCard />
-        <TenantConcernsCard />
-      </div>
+    <div className="space-y-5">
+      <RevenueChart />
+      <Card className="overflow-hidden">
+        <CardHeader
+          title="Action required"
+          action={
+            <span className="num text-[13px] text-[var(--text-secondary)]">
+              {activeActions.length} {activeActions.length === 1 ? 'item' : 'items'}
+            </span>
+          }
+        />
+        <ul className="divide-y divide-[var(--border-row)] border-t border-[var(--border-row)]">
+          {activeActions.map(({ count, label, href, tone }) => (
+            <li key={href}>
+              <Link href={href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[var(--bg-surface-secondary)] focus-visible:outline-offset-[-2px]">
+                <StatusBadge label={String(count)} tone={tone} />
+                <span className="flex-1">{label}</span>
+                <ChevronRight aria-hidden="true" className="size-4 text-[var(--text-tertiary)]" />
+              </Link>
+            </li>
+          ))}
+          {!activeActions.length && (
+            <li className="px-5 py-4 text-[var(--text-secondary)]">Nothing needs your attention right now.</li>
+          )}
+        </ul>
+      </Card>
+      <section aria-labelledby="portfolio-heading">
+        <h2 id="portfolio-heading" className="mb-3 text-[15px] font-semibold">Portfolio</h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {portfolio.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="rounded-[14px] border border-[var(--border-separator)] bg-[var(--bg-surface)] p-4 last:col-span-2 sm:last:col-span-1">
+              <dt className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+                <Icon className="size-4 shrink-0 text-[var(--tint-blue-text)]" />
+                {label}
+              </dt>
+              <dd className="num mt-2 text-[26px] font-semibold tracking-tight">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }

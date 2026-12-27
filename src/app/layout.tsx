@@ -1,3 +1,4 @@
+import '@fontsource-variable/dm-sans';
 import type { Metadata } from 'next';
 import './globals.css';
 import { DwellioProvider } from '@/lib/store/dwellio-provider';

@@ -3,19 +3,11 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  BadgeCheck,
-  Bell,
-  Building2,
-  CreditCard,
   Download,
-  LayoutGrid,
-  MessageSquareWarning,
   Plus,
   RefreshCw,
-  UserCog,
-  Users,
-  Wallet,
 } from 'lucide-react';
+import { BadgeCheck, Bell, Building2, CreditCard, LayoutGrid, MessageSquareWarning, UserCog, Users, Wallet } from './nav-icons';
 import { formatTimeStamp } from '@/lib/domain/format';
 import type { RevenuePeriod } from '@/lib/domain/types';
 import { useDwellio } from '@/lib/store/dwellio-provider';
@@ -23,7 +15,7 @@ import { PortalFrame, type PortalNavGroup } from '@/components/shell/portal-fram
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
 const ROUTE_META: Record<string, { title: string }> = {
-  '/owner': { title: 'Owner Dashboard' },
+  '/owner': { title: 'Dashboard' },
   '/owner/properties': { title: 'Properties & Units' },
   '/owner/tenants': { title: 'Tenants' },
   '/owner/payments': { title: 'Payments & Ledger' },
@@ -50,7 +42,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
     touchSync,
   } = useDwellio();
 
-  const pageTitle = ROUTE_META[pathname]?.title ?? 'Owner Dashboard';
+  const pageTitle = ROUTE_META[pathname]?.title ?? 'Dashboard';
   const scopeLabel = metrics.activeProperty
     ? `${metrics.activeProperty.name} · ${metrics.occupancy.totalUnits} units · ${metrics.activeProperty.city}`
     : `All Properties · ${metrics.propertyCount} buildings · ${metrics.occupancy.totalUnits} units`;
@@ -179,53 +171,17 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
   const showPeriodControl = pathname === '/owner' || pathname === '/owner/finances';
 
   const sidebarExtra = (
-    <div>
-      <div className="px-2.5 pb-1 text-[13px] font-medium text-[var(--text-secondary)]">
-        Portfolio scope
-      </div>
-      <ul className="space-y-0.5">
-        <li>
-          <button
-            type="button"
-            onClick={() => setScope('all')}
-            aria-pressed={scope === 'all'}
-            className={`flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors cursor-pointer ${
-              scope === 'all'
-                ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <span className="truncate">All Properties</span>
-            <span className="num text-[13px] text-[var(--text-secondary)]">
-              {state.units.length}
-            </span>
-          </button>
-        </li>
-        {state.properties.map((prop) => {
-          const count = state.units.filter((u) => u.propertyId === prop.id).length;
-          const active = scope === prop.id;
-          return (
-            <li key={prop.id}>
-              <button
-                type="button"
-                onClick={() => setScope(prop.id)}
-                aria-pressed={active}
-                className={`flex h-8 w-full items-center justify-between gap-2 rounded-[8px] px-2.5 text-left text-[13px] transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[var(--bg-active-nav)] font-medium text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <span className="truncate">{prop.name}</span>
-                <span className="num text-[13px] text-[var(--text-secondary)]">
-                  {count}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <select
+      aria-label="Portfolio scope"
+      value={scope}
+      onChange={(event) => setScope(event.target.value)}
+      className="w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-2 text-[13px]"
+    >
+      <option value="all">All properties</option>
+      {state.properties.map((property) => (
+        <option key={property.id} value={property.id}>{property.name}</option>
+      ))}
+    </select>
   );
 
   const toolbarRight = (
@@ -233,14 +189,10 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         onClick={touchSync}
-        title="Refresh real-time snapshot"
-        className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-separator)] bg-[var(--bg-surface)] px-2.5 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+        title={`Refresh, updated ${formatTimeStamp(state.lastUpdatedAt)}`}
+        aria-label="Refresh snapshot"
+        className="hidden sm:block p-2 cursor-pointer"
       >
-        <span
-          aria-hidden="true"
-          className="h-1.5 w-1.5 rounded-full bg-[var(--tint-green)]"
-        />
-        <span className="num">Live · {formatTimeStamp(state.lastUpdatedAt)}</span>
         <RefreshCw className="h-3.5 w-3.5 text-[var(--text-tertiary)]" strokeWidth={1.6} />
       </button>
 
@@ -259,7 +211,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         onClick={primaryAction.onClick}
-        className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--tint-blue)] px-3 text-[13px] font-medium text-white hover:bg-[var(--tint-blue-hover)] transition-colors cursor-pointer whitespace-nowrap"
+        className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--text-primary)] px-3 text-[13px] font-medium text-[var(--bg-surface)] hover:opacity-85 transition-colors cursor-pointer whitespace-nowrap"
       >
         <PrimaryActionIcon className="h-4 w-4" strokeWidth={2} />
         <span>{primaryAction.label}</span>

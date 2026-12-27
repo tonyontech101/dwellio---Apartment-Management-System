@@ -23,6 +23,12 @@ export default function OwnerConcernsPage() {
   const { metrics, openSheet } = useDwellio();
   const [filter, setFilter] = useState<Filter>('all');
 
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('status') === 'open') {
+      setFilter('open');
+    }
+  }, []);
+
   const items = useMemo(() => {
     if (filter === 'all') return metrics.concerns;
     return metrics.concerns.filter((c) => c.concern.status === filter);

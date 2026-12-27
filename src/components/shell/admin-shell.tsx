@@ -4,14 +4,11 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Building2,
   Download,
-  Layers,
-  LayoutGrid,
   Plus,
   RefreshCw,
-  ShieldCheck,
 } from 'lucide-react';
+import { Building2, Layers, LayoutGrid, ShieldCheck } from './nav-icons';
 import { formatPHP, formatTimeStamp } from '@/lib/domain/format';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import { PortalFrame, type PortalNavGroup } from './portal-frame';

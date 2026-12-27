@@ -4,12 +4,9 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Bell,
-  CreditCard,
-  Home,
   MessageSquarePlus,
-  MessageSquareWarning,
 } from 'lucide-react';
+import { Bell, CreditCard, Home, MessageSquareWarning } from './nav-icons';
 import { formatPHP } from '@/lib/domain/format';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import { PortalFrame, type PortalNavGroup } from '@/components/shell/portal-frame';
@@ -123,7 +120,7 @@ export function TenantShell({ children }: { children: React.ReactNode }) {
             href="#pay-rent-form"
             className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--tint-blue)] px-3 text-[13px] font-medium text-white hover:bg-[var(--tint-blue-hover)] transition-colors whitespace-nowrap"
           >
-            <CreditCard className="h-3.5 w-3.5" strokeWidth={2} />
+            <CreditCard className="h-3.5 w-3.5" />
             <span>Pay Rent</span>
           </a>
         );
@@ -134,7 +131,7 @@ export function TenantShell({ children }: { children: React.ReactNode }) {
           href="/tenant/payments"
           className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--tint-blue)] px-3 text-[13px] font-medium text-white hover:bg-[var(--tint-blue-hover)] transition-colors whitespace-nowrap"
         >
-          <CreditCard className="h-3.5 w-3.5" strokeWidth={2} />
+          <CreditCard className="h-3.5 w-3.5" />
           <span>Pay Rent</span>
         </Link>
       );

@@ -54,6 +54,9 @@ export default function OwnerPaymentsPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requested = params.get('tab');
+    const status = params.get('status');
+    if (status === 'overdue') setStatusFilter('overdue');
+    if (status === 'pending_verification') setVerificationFilter('pending_verification');
     if (requested === 'verifications' || requested === 'transactions' || requested === 'invoices') {
       setTab(requested);
     }

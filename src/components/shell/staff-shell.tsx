@@ -3,15 +3,12 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  Bell,
   Check,
-  ClipboardList,
-  CreditCard,
   Lock,
   Plus,
   RefreshCw,
-  Wrench,
 } from 'lucide-react';
+import { Bell, ClipboardList, CreditCard, Wrench } from './nav-icons';
 import { formatTimeStamp } from '@/lib/domain/format';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import {

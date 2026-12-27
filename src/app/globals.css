@@ -2,15 +2,15 @@
 
 :root {
   color-scheme: light;
-  --font-sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "DM Sans Variable", system-ui, sans-serif;
 
-  /* Apple HIG Grouped Light Surfaces */
-  --bg-canvas: #f5f5f7;
-  --bg-sidebar: #efeff4;
+  /* Grouped Light Surfaces */
+  --bg-canvas: #f7f8fa;
+  --bg-sidebar: #ffffff;
   --bg-surface: #ffffff;
   --bg-surface-secondary: #f2f2f7;
   --bg-hover: #eaeaef;
-  --bg-active-nav: #e3e3e8;
+  --bg-active-nav: #eef0f4;
 
   /* Borders & Hairlines */
   --border-separator: #e2e2e7;
@@ -23,15 +23,15 @@
   --text-secondary: #58585e;
   --text-tertiary: #636366;
 
-  /* Apple Semantic Tints (Accessible High-Contrast System Blue: 5.6:1 on white) */
+  /* Semantic tints */
   --tint-blue: #0066d6;
   --tint-blue-hover: #0052b0;
   --tint-blue-text: #0055b8;
   --tint-blue-soft: #eaf3ff;
 
-  --tint-green: #28a745;
-  --status-green-bg: #e8f7ed;
-  --status-green-text: #146c2e;
+  --tint-green: var(--tint-blue);
+  --status-green-bg: var(--bg-surface-secondary);
+  --status-green-text: var(--text-secondary);
 
   --tint-orange: #e07b00;
   --status-orange-bg: #fff4e5;
@@ -42,9 +42,9 @@
   --status-red-text: #a91b14;
 
   /* Unit Matrix Fills */
-  --unit-occupied-bg: #e8f7ed;
-  --unit-occupied-border: #b7e4c4;
-  --unit-occupied-text: #146c2e;
+  --unit-occupied-bg: var(--tint-blue-soft);
+  --unit-occupied-border: var(--tint-blue-soft);
+  --unit-occupied-text: var(--tint-blue-text);
   --unit-vacant-bg: #f2f2f7;
   --unit-vacant-border: #d8d8df;
   --unit-vacant-text: #58585e;
@@ -53,9 +53,9 @@
   --unit-maint-text: #944a00;
 
   /* Chart Fills */
-  --chart-expected: #dedee4;
-  --chart-collected: #007aff;
-  --chart-collected-current: #005ecb;
+  --chart-expected: #dce2ed;
+  --chart-collected: #4079ed;
+  --chart-collected-current: #154bc2;
 
   /* Radius System */
   --radius-card: 14px;
@@ -91,9 +91,9 @@
   --tint-blue-text: #4da3ff;
   --tint-blue-soft: #102840;
 
-  --tint-green: #30d158;
-  --status-green-bg: #132d1c;
-  --status-green-text: #4cd964;
+  --tint-green: var(--tint-blue);
+  --status-green-bg: var(--bg-surface-secondary);
+  --status-green-text: var(--text-secondary);
 
   --tint-orange: #ff9f0a;
   --status-orange-bg: #33240d;
@@ -103,9 +103,9 @@
   --status-red-bg: #361717;
   --status-red-text: #ff6961;
 
-  --unit-occupied-bg: #132d1c;
-  --unit-occupied-border: #1e4b2e;
-  --unit-occupied-text: #4cd964;
+  --unit-occupied-bg: var(--tint-blue-soft);
+  --unit-occupied-border: var(--tint-blue-soft);
+  --unit-occupied-text: var(--tint-blue-text);
   --unit-vacant-bg: #242426;
   --unit-vacant-border: #3a3a3c;
   --unit-vacant-text: #aeaeb2;
@@ -113,7 +113,7 @@
   --unit-maint-border: #5a3e14;
   --unit-maint-text: #ffb340;
 
-  --chart-expected: #323236;
+  --chart-expected: #454954;
   --chart-collected: #0a84ff;
   --chart-collected-current: #4da3ff;
 
@@ -131,7 +131,7 @@ body {
   padding: 0;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-sf);
+  font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
