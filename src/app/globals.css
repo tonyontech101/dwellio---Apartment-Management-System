@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --font-sf: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+
+  /* Apple HIG Grouped Light Surfaces */
+  --bg-canvas: #f5f5f7;
+  --bg-sidebar: #efeff4;
+  --bg-surface: #ffffff;
+  --bg-surface-secondary: #f2f2f7;
+  --bg-hover: #eaeaef;
+  --bg-active-nav: #e3e3e8;
+
+  /* Borders & Hairlines */
+  --border-separator: #e2e2e7;
+  --border-row: #ececf0;
+  --border-control: #d1d1d6;
+  --chart-grid: #e5e5ea;
+
+  /* Text Hierarchy (WCAG AA >= 4.5:1 on white & #f5f5f7) */
+  --text-primary: #1d1d1f;
+  --text-secondary: #58585e;
+  --text-tertiary: #636366;
+
+  /* Apple Semantic Tints */
+  --tint-blue: #007aff;
+  --tint-blue-hover: #0066d6;
+  --tint-blue-text: #005ecb;
+  --tint-blue-soft: #eaf3ff;
+
+  --tint-green: #28a745;
+  --status-green-bg: #e8f7ed;
+  --status-green-text: #146c2e;
+
+  --tint-orange: #e07b00;
+  --status-orange-bg: #fff4e5;
+  --status-orange-text: #944a00;
+
+  --tint-red: #d72c22;
+  --status-red-bg: #ffeceb;
+  --status-red-text: #a91b14;
+
+  /* Unit Matrix Fills */
+  --unit-occupied-bg: #e8f7ed;
+  --unit-occupied-border: #b7e4c4;
+  --unit-occupied-text: #146c2e;
+  --unit-vacant-bg: #f2f2f7;
+  --unit-vacant-border: #d8d8df;
+  --unit-vacant-text: #58585e;
+  --unit-maint-bg: #fff4e5;
+  --unit-maint-border: #f5cfa0;
+  --unit-maint-text: #944a00;
+
+  /* Chart Fills */
+  --chart-expected: #dedee4;
+  --chart-collected: #007aff;
+  --chart-collected-current: #005ecb;
+
+  /* Radius System */
+  --radius-card: 14px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+
+  /* Overlay Elevation */
+  --overlay-scrim: rgba(29, 29, 31, 0.28);
+  --shadow-sheet: -12px 0 36px rgba(0, 0, 0, 0.14);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #000000;
+  --bg-sidebar: #141416;
+  --bg-surface: #1c1c1e;
+  --bg-surface-secondary: #2c2c2e;
+  --bg-hover: #262629;
+  --bg-active-nav: #2c2c2e;
+
+  --border-separator: #2c2c2e;
+  --border-row: #262629;
+  --border-control: #3a3a3c;
+  --chart-grid: #2c2c2e;
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #aeaeb2;
+  --text-tertiary: #8e8e93;
+
+  --tint-blue: #0a84ff;
+  --tint-blue-hover: #3399ff;
+  --tint-blue-text: #4da3ff;
+  --tint-blue-soft: #102840;
+
+  --tint-green: #30d158;
+  --status-green-bg: #132d1c;
+  --status-green-text: #4cd964;
+
+  --tint-orange: #ff9f0a;
+  --status-orange-bg: #33240d;
+  --status-orange-text: #ffb340;
+
+  --tint-red: #ff453a;
+  --status-red-bg: #361717;
+  --status-red-text: #ff6961;
+
+  --unit-occupied-bg: #132d1c;
+  --unit-occupied-border: #1e4b2e;
+  --unit-occupied-text: #4cd964;
+  --unit-vacant-bg: #242426;
+  --unit-vacant-border: #3a3a3c;
+  --unit-vacant-text: #aeaeb2;
+  --unit-maint-bg: #33240d;
+  --unit-maint-border: #5a3e14;
+  --unit-maint-text: #ffb340;
+
+  --chart-expected: #323236;
+  --chart-collected: #0a84ff;
+  --chart-collected-current: #4da3ff;
+
+  --overlay-scrim: rgba(0, 0, 0, 0.56);
+  --shadow-sheet: -12px 0 40px rgba(0, 0, 0, 0.55);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sf);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--tint-blue);
+  outline-offset: 2px;
+}
