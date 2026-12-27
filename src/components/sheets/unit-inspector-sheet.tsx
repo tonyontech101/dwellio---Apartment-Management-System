@@ -27,7 +27,8 @@ export function UnitInspectorSheet({ unitId, onClose }: UnitInspectorSheetProps)
     ? state.properties.find((p) => p.id === unit.propertyId) ?? null
     : null;
   const tenant = unit
-    ? state.tenants.find((t) => t.unitId === unit.id) ?? null
+    ? state.tenants.find((t) => t.unitId === unit.id && t.status === 'active') ??
+      null
     : null;
 
   const unitInvoices = unit
@@ -57,15 +58,32 @@ export function UnitInspectorSheet({ unitId, onClose }: UnitInspectorSheetProps)
       }
       footer={
         unit ? (
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => openSheet({ type: 'new-concern', unitId: unit.id })}
-              className="h-9 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] cursor-pointer"
-            >
-              Log Concern
-            </button>
-            {unpaidCurrent ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openSheet({ type: 'unit-form', unitId: unit.id })}
+                className="h-9 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] cursor-pointer"
+              >
+                Edit Unit
+              </button>
+              <button
+                type="button"
+                onClick={() => openSheet({ type: 'new-concern', unitId: unit.id })}
+                className="h-9 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-secondary)] cursor-pointer"
+              >
+                Log Concern
+              </button>
+            </div>
+            {unit.status === 'vacant' ? (
+              <button
+                type="button"
+                onClick={() => openSheet({ type: 'add-tenant', unitId: unit.id })}
+                className="h-9 rounded-[8px] bg-[var(--tint-blue)] px-3.5 text-[13px] font-medium text-white hover:bg-[var(--tint-blue-hover)] cursor-pointer"
+              >
+                Assign Tenant
+              </button>
+            ) : unpaidCurrent ? (
               <button
                 type="button"
                 onClick={() =>
@@ -109,8 +127,21 @@ export function UnitInspectorSheet({ unitId, onClose }: UnitInspectorSheetProps)
 
           {/* Tenant & Lease */}
           <div className="rounded-[10px] border border-[var(--border-separator)] bg-[var(--bg-surface-secondary)] p-3.5">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)]">
-              Lease &amp; tenant
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+                Lease &amp; tenant
+              </span>
+              {tenant && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openSheet({ type: 'tenant-inspector', tenantId: tenant.id })
+                  }
+                  className="text-[13px] font-medium text-[var(--tint-blue-text)] hover:underline cursor-pointer"
+                >
+                  View Lease
+                </button>
+              )}
             </div>
             {tenant ? (
               <div className="mt-2 space-y-1.5 text-[13px]">
@@ -118,21 +149,35 @@ export function UnitInspectorSheet({ unitId, onClose }: UnitInspectorSheetProps)
                   <span className="font-semibold text-[var(--text-primary)]">
                     {tenant.fullName}
                   </span>
-                  <span className="num text-[12px] text-[var(--text-secondary)]">
+                  <span className="num text-[13px] text-[var(--text-secondary)]">
                     Due day {tenant.rentDueDay}
                   </span>
                 </div>
-                <div className="num text-[12px] text-[var(--text-secondary)]">
+                <div className="num text-[13px] text-[var(--text-secondary)]">
                   {tenant.phone} · {tenant.email}
                 </div>
-                <div className="num pt-1 text-[12px] text-[var(--text-secondary)] border-t border-[var(--border-separator)]">
-                  Lease: {formatFullDate(tenant.leaseStart)} – {formatFullDate(tenant.leaseEnd)}
+                <div className="num border-t border-[var(--border-separator)] pt-1.5 text-[13px] text-[var(--text-secondary)]">
+                  Lease: {formatFullDate(tenant.leaseStart)} –{' '}
+                  {formatFullDate(tenant.leaseEnd)}
                 </div>
               </div>
             ) : (
-              <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">
-                No active tenant assigned to Unit {unit.code}.
-              </p>
+              <div className="mt-2 space-y-2.5">
+                <p className="text-[13px] text-[var(--text-secondary)]">
+                  No active tenant assigned to Unit {unit.code}.
+                </p>
+                {unit.status === 'vacant' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openSheet({ type: 'add-tenant', unitId: unit.id })
+                    }
+                    className="h-8 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                  >
+                    Assign Tenant
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -166,7 +211,7 @@ export function UnitInspectorSheet({ unitId, onClose }: UnitInspectorSheetProps)
                         <div className="font-medium text-[var(--text-primary)]">
                           {formatMonthLabel(inv.billingMonth)}
                         </div>
-                        <div className="num text-[11px] text-[var(--text-secondary)]">
+                        <div className="num text-[13px] text-[var(--text-secondary)]">
                           Due {formatShortDate(inv.dueDate)}
                         </div>
                       </div>

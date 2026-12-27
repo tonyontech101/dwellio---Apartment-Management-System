@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { CalendarPlus } from 'lucide-react';
 import {
   formatDueCountdown,
   formatMonthLabel,
@@ -50,28 +51,39 @@ export default function PaymentsPage() {
           ]}
         />
 
-        {tab === 'invoices' && (
-          <SegmentedControl<StatusFilter>
-            size="sm"
-            ariaLabel="Filter invoices by status"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'overdue', label: 'Overdue', count: metrics.overdueCount },
-              { value: 'pending', label: 'Pending', count: metrics.pendingCount },
-              { value: 'upcoming', label: 'Upcoming' },
-              { value: 'paid', label: 'Paid' },
-            ]}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {tab === 'invoices' && (
+            <SegmentedControl<StatusFilter>
+              size="sm"
+              ariaLabel="Filter invoices by status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'overdue', label: 'Overdue', count: metrics.overdueCount },
+                { value: 'pending', label: 'Pending', count: metrics.pendingCount },
+                { value: 'upcoming', label: 'Upcoming' },
+                { value: 'paid', label: 'Paid' },
+              ]}
+            />
+          )}
+
+          <button
+            type="button"
+            onClick={() => openSheet({ type: 'generate-bills' })}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--tint-blue-soft)] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Generate Monthly Bills</span>
+          </button>
+        </div>
       </div>
 
       {tab === 'invoices' ? (
         <Card>
           <CardHeader
             title="Rent invoices (Dec 2026 & upcoming)"
-            subtitle={`${formatPHP(metrics.uncollectedTotal)} active uncollected balance`}
+            subtitle={`${filteredInvoices.length} ${filteredInvoices.length === 1 ? 'invoice' : 'invoices'} · ${formatPHP(metrics.uncollectedTotal)} active uncollected balance`}
           />
           <div className="overflow-x-auto border-t border-[var(--border-row)]">
             {filteredInvoices.length === 0 ? (
@@ -81,7 +93,7 @@ export default function PaymentsPage() {
             ) : (
               <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-[var(--border-row)] text-[12px] font-medium text-[var(--text-secondary)]">
+                  <tr className="border-b border-[var(--border-row)] text-[13px] font-medium text-[var(--text-secondary)]">
                     <th scope="col" className="py-2.5 pl-5 pr-3">Tenant &amp; unit</th>
                     <th scope="col" className="py-2.5 px-3">Billing cycle</th>
                     <th scope="col" className="py-2.5 px-3">Due date</th>
@@ -92,12 +104,15 @@ export default function PaymentsPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-row)]">
                   {filteredInvoices.map((item) => (
-                    <tr key={item.invoice.id} className="hover:bg-[var(--bg-surface-secondary)]">
+                    <tr
+                      key={item.invoice.id}
+                      className="hover:bg-[var(--bg-surface-secondary)] transition-colors"
+                    >
                       <td className="py-3 pl-5 pr-3">
                         <div className="font-medium text-[var(--text-primary)]">
                           {item.tenant.fullName}
                         </div>
-                        <div className="text-[12px] text-[var(--text-secondary)]">
+                        <div className="text-[13px] text-[var(--text-secondary)]">
                           {item.property.shortName} · Unit {item.unit.code}
                         </div>
                       </td>
@@ -107,7 +122,7 @@ export default function PaymentsPage() {
                       <td className="num py-3 px-3 text-[var(--text-secondary)]">
                         <div>{formatShortDate(item.invoice.dueDate)}</div>
                         {item.remaining > 0 && (
-                          <div className="text-[11px]">
+                          <div className="text-[13px]">
                             {formatDueCountdown(item.invoice.dueDate, state.referenceDate)}
                           </div>
                         )}
@@ -128,7 +143,7 @@ export default function PaymentsPage() {
                                 invoiceId: item.invoice.id,
                               })
                             }
-                            className="h-7 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--tint-blue-soft)] cursor-pointer"
+                            className="h-8 rounded-[7px] border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--tint-blue-text)] hover:bg-[var(--tint-blue-soft)] transition-colors cursor-pointer"
                           >
                             Record payment
                           </button>
@@ -152,7 +167,7 @@ export default function PaymentsPage() {
           <div className="overflow-x-auto border-t border-[var(--border-row)]">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-[var(--border-row)] text-[12px] font-medium text-[var(--text-secondary)]">
+                <tr className="border-b border-[var(--border-row)] text-[13px] font-medium text-[var(--text-secondary)]">
                   <th scope="col" className="py-2.5 pl-5 pr-3">Tenant &amp; unit</th>
                   <th scope="col" className="py-2.5 px-3">Channel</th>
                   <th scope="col" className="py-2.5 px-3">Reference</th>
@@ -164,19 +179,29 @@ export default function PaymentsPage() {
                 {metrics.recentTransactions.slice(0, 40).map((item) => (
                   <tr
                     key={item.transaction.id}
+                    tabIndex={0}
                     onClick={() =>
                       openSheet({
                         type: 'transaction-receipt',
                         transactionId: item.transaction.id,
                       })
                     }
-                    className="hover:bg-[var(--bg-surface-secondary)] cursor-pointer"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openSheet({
+                          type: 'transaction-receipt',
+                          transactionId: item.transaction.id,
+                        });
+                      }
+                    }}
+                    className="hover:bg-[var(--bg-surface-secondary)] cursor-pointer transition-colors"
                   >
                     <td className="py-3 pl-5 pr-3">
                       <div className="font-medium text-[var(--text-primary)]">
                         {item.tenant.fullName}
                       </div>
-                      <div className="text-[12px] text-[var(--text-secondary)]">
+                      <div className="text-[13px] text-[var(--text-secondary)]">
                         {item.property.shortName} · Unit {item.unit.code}
                       </div>
                     </td>
