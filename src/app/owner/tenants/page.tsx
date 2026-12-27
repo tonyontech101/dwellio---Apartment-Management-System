@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { formatFullDate, formatPHP } from '@/lib/domain/format';
 import { deriveInvoiceStatus } from '@/lib/domain/metrics';
 import { CURRENT_BILLING_MONTH } from '@/lib/domain/seed';
@@ -71,7 +71,9 @@ export default function OwnerTenantsPage() {
         return (
           row.tenant.fullName.toLowerCase().includes(q) ||
           row.unit.code.toLowerCase().includes(q) ||
-          row.property.name.toLowerCase().includes(q)
+          row.property.name.toLowerCase().includes(q) ||
+          row.tenant.phone.toLowerCase().includes(q) ||
+          row.tenant.email.toLowerCase().includes(q)
         );
       })
       .sort((a, b) => {
@@ -146,34 +148,66 @@ export default function OwnerTenantsPage() {
               : `${rows.length} archived ${rows.length === 1 ? 'lease' : 'leases'} in current scope · select a row to inspect history`
           }
           action={
-            <div className="flex flex-wrap items-center gap-2.5">
-              <SegmentedControl<TenantStatus>
-                ariaLabel="Tenant status filter"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { value: 'active', label: 'Active', count: scopedActiveCount },
-                  { value: 'past', label: 'Past (History)', count: scopedPastCount },
-                ]}
-              />
-
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-tertiary)]"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search tenant or unit..."
-                  aria-label="Search tenants"
-                  className="h-8 w-52 sm:w-56 rounded-[8px] border border-[var(--border-control)] bg-[var(--bg-surface)] pl-8 pr-3 text-[13px] text-[var(--text-primary)]"
-                />
-              </div>
-            </div>
+            <SegmentedControl<TenantStatus>
+              ariaLabel="Tenant status filter"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'active', label: 'Active', count: scopedActiveCount },
+                { value: 'past', label: 'Past (History)', count: scopedPastCount },
+              ]}
+            />
           }
         />
+
+        {/* Dedicated High-Visibility Search Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-row)] px-5 py-3">
+          <div className="relative w-full max-w-lg flex-1 min-w-[220px]">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+              strokeWidth={2}
+            />
+            <input
+              type="text"
+              role="searchbox"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search tenants by name, unit, building, or phone..."
+              aria-label="Search tenants"
+              className="h-10 w-full rounded-[10px] border border-[var(--border-control)] bg-[var(--bg-surface-secondary)] pl-10 pr-10 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] transition-colors hover:border-[var(--text-tertiary)] focus:border-[var(--tint-blue)] focus:bg-[var(--bg-surface)]"
+            />
+            {query.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            )}
+          </div>
+
+          {query.trim().length > 0 && (
+            <div className="flex items-center gap-2.5 text-[13px] text-[var(--text-secondary)]">
+              <span className="num">
+                Showing{' '}
+                <strong className="font-semibold text-[var(--text-primary)]">
+                  {rows.length}
+                </strong>{' '}
+                of {tab === 'active' ? scopedActiveCount : scopedPastCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="font-medium text-[var(--tint-blue-text)] hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="overflow-x-auto border-t border-[var(--border-row)]">
           {rows.length === 0 ? (
