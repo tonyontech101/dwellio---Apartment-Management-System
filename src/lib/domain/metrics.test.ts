@@ -138,12 +138,13 @@ describe('dwellioReducer', () => {
 
   it('transitions concern status, adds concerns, updates unit status, and recovers from corrupt storage', () => {
     const initial = createSeedState();
+    const initialOpen = selectDashboardMetrics(initial, 'all').openConcernsCount;
     const updatedConcern = dwellioReducer(initial, {
       type: 'UPDATE_CONCERN_STATUS',
       payload: { concernId: 'con-01', status: 'resolved', ownerNote: 'Drain cleared' },
     });
     expect(updatedConcern.concerns.find((c) => c.id === 'con-01')?.status).toBe('resolved');
-    expect(selectDashboardMetrics(updatedConcern, 'all').openConcernsCount).toBe(2);
+    expect(selectDashboardMetrics(updatedConcern, 'all').openConcernsCount).toBe(initialOpen - 1);
 
     const withNewConcern = dwellioReducer(updatedConcern, {
       type: 'ADD_CONCERN',

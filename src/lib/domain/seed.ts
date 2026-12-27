@@ -5,8 +5,10 @@ import type {
   Expense,
   NotificationItem,
   PaymentMethod,
+  PaymentSubmission,
   Property,
   RentInvoice,
+  SaaSClient,
   StaffMember,
   SubscriptionState,
   Tenant,
@@ -328,7 +330,7 @@ export function createSeedState(): DwellioState {
     });
   });
 
-  // 4. Tenant concerns (7 realistic issues: 3 open, 2 in_progress, 2 resolved)
+  // 4. Tenant concerns (8 realistic issues: 4 open incl. 1 anonymous, 2 in_progress, 2 resolved)
   const concerns: TenantConcern[] = [
     {
       id: 'con-01',
@@ -427,6 +429,21 @@ export function createSeedState(): DwellioState {
       createdAt: '2026-12-18T08:50:00+08:00',
       updatedAt: '2026-12-19T14:30:00+08:00',
       ownerNote: 'Cleaned inlet strainer screen; normal flow restored.',
+    },
+    {
+      id: 'con-08',
+      propertyId: 'prop-acacia',
+      unitId: 'unit-ac-201',
+      tenantId: tenantByUnitId.get('unit-ac-201')!.id,
+      title: 'Late-night corridor noise near stairwell',
+      description: 'Recurring loud conversations and slamming doors near the 2nd floor stairwell after 11:00 PM on weeknights.',
+      category: 'Noise',
+      priority: 'normal',
+      status: 'open',
+      createdAt: '2026-12-27T10:15:00+08:00',
+      updatedAt: '2026-12-27T10:15:00+08:00',
+      ownerNote: '',
+      isAnonymous: true,
     },
   ];
 
@@ -836,6 +853,125 @@ export function createSeedState(): DwellioState {
     },
   ];
 
+  // 10. Pending tenant online payment submissions awaiting Staff/Owner verification
+  const paymentSubmissions: PaymentSubmission[] = [
+    {
+      id: 'sub-01',
+      invoiceId: 'inv-2026-12-unit-ac-301',
+      propertyId: 'prop-acacia',
+      unitId: 'unit-ac-301',
+      tenantId: tenantByUnitId.get('unit-ac-301')!.id,
+      amount: 18000,
+      method: 'GCash',
+      referenceNo: 'GC-88492011',
+      submittedAt: '2026-12-27T11:20:00+08:00',
+      note: 'Full December 2026 rent transferred via GCash.',
+      status: 'pending_verification',
+    },
+    {
+      id: 'sub-02',
+      invoiceId: 'inv-2026-12-unit-so-204',
+      propertyId: 'prop-solana',
+      unitId: 'unit-so-204',
+      tenantId: tenantByUnitId.get('unit-so-204')!.id,
+      amount: 24000,
+      method: 'BPI Transfer',
+      referenceNo: 'BPI-55201944',
+      submittedAt: '2026-12-27T13:05:00+08:00',
+      note: 'BPI InstaPay transfer for December rent.',
+      status: 'pending_verification',
+    },
+  ];
+
+  // 11. SaaS Platform Client Organizations (Super Admin view)
+  const saasClients: SaaSClient[] = [
+    {
+      id: 'client-01',
+      organizationName: 'Dwellio Residences',
+      ownerName: 'Roberto Mendoza',
+      ownerEmail: 'roberto@dwellioresidences.ph',
+      city: 'Makati',
+      planId: 'business',
+      status: 'active',
+      propertyCount: PROPERTIES.length,
+      unitCount: UNITS.length,
+      activeTenants: tenants.length,
+      joinedAt: '2026-01-15',
+      renewsAt: '2027-01-15',
+      isPrimaryWorkspace: true,
+    },
+    {
+      id: 'client-02',
+      organizationName: 'MetroStay Dormitel',
+      ownerName: 'Maricel Soriano-Lim',
+      ownerEmail: 'ops@metrostaydormitel.ph',
+      city: 'Manila',
+      planId: 'business',
+      status: 'active',
+      propertyCount: 4,
+      unitCount: 92,
+      activeTenants: 79,
+      joinedAt: '2025-08-10',
+      renewsAt: '2027-01-10',
+    },
+    {
+      id: 'client-03',
+      organizationName: 'Cedar Court Apartments',
+      ownerName: 'Jomar Villanueva',
+      ownerEmail: 'jomar@cedarcourtcebu.ph',
+      city: 'Cebu City',
+      planId: 'professional',
+      status: 'active',
+      propertyCount: 2,
+      unitCount: 28,
+      activeTenants: 26,
+      joinedAt: '2025-11-03',
+      renewsAt: '2027-01-03',
+    },
+    {
+      id: 'client-04',
+      organizationName: 'Narra Suites & Boarding',
+      ownerName: 'Teresa Magbanua',
+      ownerEmail: 'admin@narrasuites.ph',
+      city: 'Quezon City',
+      planId: 'professional',
+      status: 'past_due',
+      propertyCount: 2,
+      unitCount: 30,
+      activeTenants: 29,
+      joinedAt: '2025-09-18',
+      renewsAt: '2026-12-18',
+    },
+    {
+      id: 'client-05',
+      organizationName: 'Baguio Pine Studios',
+      ownerName: 'Arnel Cabanban',
+      ownerEmail: 'arnel@baguiopinestudios.ph',
+      city: 'Baguio',
+      planId: 'starter',
+      status: 'active',
+      propertyCount: 1,
+      unitCount: 10,
+      activeTenants: 9,
+      joinedAt: '2026-04-22',
+      renewsAt: '2027-01-22',
+    },
+    {
+      id: 'client-06',
+      organizationName: 'Vigan Heritage Rooms',
+      ownerName: 'Lourdes Crisologo',
+      ownerEmail: 'lourdes@viganheritage.ph',
+      city: 'Vigan',
+      planId: 'free',
+      status: 'trial',
+      propertyCount: 1,
+      unitCount: 4,
+      activeTenants: 3,
+      joinedAt: '2026-12-12',
+      renewsAt: '2027-01-12',
+    },
+  ];
+
   return {
     referenceDate: REFERENCE_DATE,
     lastUpdatedAt: '2026-12-27T14:30:00+08:00',
@@ -850,5 +986,7 @@ export function createSeedState(): DwellioState {
     staff,
     subscription,
     activityLogs,
+    paymentSubmissions,
+    saasClients,
   };
 }

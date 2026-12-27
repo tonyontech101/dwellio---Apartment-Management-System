@@ -51,6 +51,13 @@ export type StaffRole =
 
 export type SubscriptionPlanId = 'free' | 'starter' | 'professional' | 'business';
 
+export type PaymentSubmissionStatus =
+  | 'pending_verification'
+  | 'verified'
+  | 'rejected';
+
+export type ClientAccountStatus = 'active' | 'trial' | 'past_due' | 'suspended';
+
 export type ActivityCategory =
   | 'Payment'
   | 'Billing'
@@ -134,6 +141,40 @@ export interface TenantConcern {
   createdAt: string;
   updatedAt: string;
   ownerNote: string;
+  isAnonymous?: boolean;
+}
+
+export interface PaymentSubmission {
+  id: string;
+  invoiceId: string;
+  propertyId: PropertyId;
+  unitId: string;
+  tenantId: string;
+  amount: number;
+  method: PaymentMethod;
+  referenceNo: string;
+  submittedAt: string; // ISO string
+  note?: string;
+  status: PaymentSubmissionStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+}
+
+export interface SaaSClient {
+  id: string;
+  organizationName: string;
+  ownerName: string;
+  ownerEmail: string;
+  city: string;
+  planId: SubscriptionPlanId;
+  status: ClientAccountStatus;
+  propertyCount: number;
+  unitCount: number;
+  activeTenants: number;
+  joinedAt: string; // YYYY-MM-DD
+  renewsAt: string; // YYYY-MM-DD
+  isPrimaryWorkspace?: boolean;
 }
 
 export interface Expense {
@@ -221,6 +262,8 @@ export interface DwellioState {
   staff: StaffMember[];
   subscription: SubscriptionState;
   activityLogs: ActivityLogEntry[];
+  paymentSubmissions: PaymentSubmission[];
+  saasClients: SaaSClient[];
 }
 
 export interface RecordPaymentPayload {
@@ -245,6 +288,7 @@ export interface AddConcernPayload {
   description: string;
   category: ConcernCategory;
   priority: ConcernPriority;
+  isAnonymous?: boolean;
 }
 
 export interface UpdateUnitStatusPayload {
@@ -359,6 +403,48 @@ export interface ChangePlanPayload {
   planId: SubscriptionPlanId;
 }
 
+export interface SubmitTenantPaymentPayload {
+  invoiceId: string;
+  amount: number;
+  method: PaymentMethod;
+  referenceNo: string;
+  note?: string;
+}
+
+export interface VerifyPaymentSubmissionPayload {
+  submissionId: string;
+  reviewedBy: string;
+  reviewNote?: string;
+}
+
+export interface RejectPaymentSubmissionPayload {
+  submissionId: string;
+  reviewedBy: string;
+  reviewNote: string;
+}
+
+export interface AdminAddClientPayload {
+  organizationName: string;
+  ownerName: string;
+  ownerEmail: string;
+  city: string;
+  planId: SubscriptionPlanId;
+  propertyCount: number;
+  unitCount: number;
+  activeTenants: number;
+  status?: ClientAccountStatus;
+}
+
+export interface AdminUpdateClientPlanPayload {
+  clientId: string;
+  planId: SubscriptionPlanId;
+}
+
+export interface AdminUpdateClientStatusPayload {
+  clientId: string;
+  status: ClientAccountStatus;
+}
+
 export type DwellioAction =
   | { type: 'RECORD_PAYMENT'; payload: RecordPaymentPayload }
   | { type: 'UPDATE_CONCERN_STATUS'; payload: UpdateConcernPayload }
@@ -380,6 +466,12 @@ export type DwellioAction =
   | { type: 'ADD_STAFF'; payload: AddStaffPayload }
   | { type: 'UPDATE_STAFF'; payload: UpdateStaffPayload }
   | { type: 'CHANGE_PLAN'; payload: ChangePlanPayload }
+  | { type: 'SUBMIT_TENANT_PAYMENT'; payload: SubmitTenantPaymentPayload }
+  | { type: 'VERIFY_PAYMENT_SUBMISSION'; payload: VerifyPaymentSubmissionPayload }
+  | { type: 'REJECT_PAYMENT_SUBMISSION'; payload: RejectPaymentSubmissionPayload }
+  | { type: 'ADMIN_ADD_CLIENT'; payload: AdminAddClientPayload }
+  | { type: 'ADMIN_UPDATE_CLIENT_PLAN'; payload: AdminUpdateClientPlanPayload }
+  | { type: 'ADMIN_UPDATE_CLIENT_STATUS'; payload: AdminUpdateClientStatusPayload }
   | { type: 'TOUCH_SYNC'; payload?: { at?: string } }
   | { type: 'RESET_DEMO_DATA' }
   | { type: 'HYDRATE_STATE'; payload: DwellioState };

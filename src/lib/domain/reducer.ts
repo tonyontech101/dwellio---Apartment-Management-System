@@ -6,13 +6,16 @@ import { createSeedState } from './seed';
 import type {
   ActivityCategory,
   ActivityLogEntry,
+  ClientAccountStatus,
   DwellioAction,
   DwellioState,
   Expense,
   NotificationItem,
+  PaymentSubmission,
   Property,
   PropertyId,
   RentInvoice,
+  SaaSClient,
   StaffMember,
   SubscriptionPlanId,
   Tenant,
@@ -37,12 +40,13 @@ function createLog(
   action: string,
   detail: string,
   propertyId: PropertyId | 'all' = 'all',
-  timestamp: string = nowIso()
+  timestamp: string = nowIso(),
+  actor: string = 'Owner'
 ): ActivityLogEntry {
   return {
     id: nextId('log'),
     timestamp,
-    actor: 'Owner',
+    actor,
     category,
     action,
     detail,
@@ -57,6 +61,13 @@ function countActiveTenants(state: DwellioState): number {
 const VALID_PLAN_IDS = new Set<SubscriptionPlanId>(
   SUBSCRIPTION_PLANS.map((p) => p.id)
 );
+
+const VALID_CLIENT_STATUSES = new Set<ClientAccountStatus>([
+  'active',
+  'trial',
+  'past_due',
+  'suspended',
+]);
 
 function nextRenewalDate(referenceDate: string): string {
   const [yearStr, monthStr, dayStr] = referenceDate.split('-');
@@ -185,7 +196,8 @@ export function dwellioReducer(
     }
 
     case 'ADD_CONCERN': {
-      const { unitId, title, description, category, priority } = action.payload;
+      const { unitId, title, description, category, priority, isAnonymous } =
+        action.payload;
       const cleanTitle = title.trim();
       if (!cleanTitle) return state;
       const unit = state.units.find((u) => u.id === unitId);
@@ -196,6 +208,7 @@ export function dwellioReducer(
         state.tenants.find((t) => t.unitId === unit.id);
       const property = state.properties.find((p) => p.id === unit.propertyId);
       const timestamp = nowIso();
+      const anonymousFlag = Boolean(isAnonymous);
 
       const newConcern: TenantConcern = {
         id: nextId('con-live'),
@@ -203,21 +216,28 @@ export function dwellioReducer(
         unitId: unit.id,
         tenantId: tenant?.id ?? 'unassigned',
         title: cleanTitle,
-        description: description.trim() || 'Logged by property owner.',
+        description:
+          description.trim() ||
+          (anonymousFlag ? 'Submitted anonymously by resident.' : 'Logged by property owner.'),
         category,
         priority,
         status: 'open',
         createdAt: timestamp,
         updatedAt: timestamp,
         ownerNote: '',
+        isAnonymous: anonymousFlag,
       };
 
+      const propLabel = property?.shortName ?? unit.propertyId;
       const log = createLog(
         'Concern',
-        'Logged tenant concern',
-        `${cleanTitle} (${property?.shortName ?? unit.propertyId} Unit ${unit.code})`,
+        anonymousFlag ? 'Logged anonymous resident concern' : 'Logged tenant concern',
+        anonymousFlag
+          ? `${cleanTitle} (${propLabel} · Anonymous Resident)`
+          : `${cleanTitle} (${propLabel} Unit ${unit.code})`,
         unit.propertyId,
-        timestamp
+        timestamp,
+        anonymousFlag ? 'Anonymous Resident' : 'Owner'
       );
 
       return {
@@ -820,6 +840,7 @@ export function dwellioReducer(
       }
 
       const timestamp = nowIso();
+      const renewedAt = nextRenewalDate(state.referenceDate);
       const log = createLog(
         'Subscription',
         `Switched plan to ${targetPlan.name}`,
@@ -835,8 +856,372 @@ export function dwellioReducer(
           ...state.subscription,
           planId,
           status: 'active',
-          renewsAt: nextRenewalDate(state.referenceDate),
+          renewsAt: renewedAt,
         },
+        saasClients: state.saasClients.map((client) =>
+          client.isPrimaryWorkspace
+            ? { ...client, planId, status: 'active', renewsAt: renewedAt }
+            : client
+        ),
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'SUBMIT_TENANT_PAYMENT': {
+      const { invoiceId, amount, method, referenceNo, note } = action.payload;
+      const invoice = state.invoices.find((i) => i.id === invoiceId);
+      if (!invoice) return state;
+
+      const remaining = Math.max(0, invoice.amountDue - invoice.amountPaid);
+      const cleanAmount = Math.round(amount);
+      const cleanRef = referenceNo.trim();
+      if (
+        !Number.isFinite(cleanAmount) ||
+        cleanAmount <= 0 ||
+        cleanAmount > remaining ||
+        !cleanRef
+      ) {
+        return state;
+      }
+
+      const timestamp = nowIso();
+      const property = state.properties.find((p) => p.id === invoice.propertyId);
+      const unit = state.units.find((u) => u.id === invoice.unitId);
+      const tenant = state.tenants.find((t) => t.id === invoice.tenantId);
+
+      const propLabel = property?.shortName ?? invoice.propertyId;
+      const unitLabel = unit ? `Unit ${unit.code}` : invoice.unitId;
+      const tenantName = tenant?.fullName ?? 'Tenant';
+
+      const submission: PaymentSubmission = {
+        id: nextId('sub'),
+        invoiceId: invoice.id,
+        propertyId: invoice.propertyId,
+        unitId: invoice.unitId,
+        tenantId: invoice.tenantId,
+        amount: cleanAmount,
+        method,
+        referenceNo: cleanRef,
+        submittedAt: timestamp,
+        note: note?.trim() || undefined,
+        status: 'pending_verification',
+      };
+
+      const notice: NotificationItem = {
+        id: nextId('not'),
+        propertyId: invoice.propertyId,
+        type: 'rent_reminder',
+        title: `Payment pending verification · ${propLabel} ${unitLabel}`,
+        message: `${tenantName} submitted ${formatPHP(cleanAmount)} via ${method} (Ref ${cleanRef}) for ${invoice.billingMonth} rent.`,
+        recipientLabel: 'Owner & Billing Staff',
+        channel: 'In-App',
+        createdAt: timestamp,
+        read: false,
+      };
+
+      const log = createLog(
+        'Payment',
+        'Submitted online rent payment',
+        `${formatPHP(cleanAmount)} from ${tenantName} (${propLabel} ${unitLabel}) via ${method} · Ref ${cleanRef}`,
+        invoice.propertyId,
+        timestamp,
+        tenantName
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        paymentSubmissions: [submission, ...state.paymentSubmissions],
+        notifications: [notice, ...state.notifications],
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'VERIFY_PAYMENT_SUBMISSION': {
+      const { submissionId, reviewedBy, reviewNote } = action.payload;
+      const submission = state.paymentSubmissions.find(
+        (s) => s.id === submissionId
+      );
+      if (!submission || submission.status !== 'pending_verification') {
+        return state;
+      }
+
+      const invoice = state.invoices.find((i) => i.id === submission.invoiceId);
+      if (!invoice) return state;
+
+      const remaining = Math.max(0, invoice.amountDue - invoice.amountPaid);
+      const appliedAmount = Math.min(submission.amount, remaining);
+      if (appliedAmount <= 0) return state;
+
+      const timestamp = nowIso();
+      const reviewer = reviewedBy.trim() || 'Owner';
+      const cleanReviewNote = reviewNote?.trim() || undefined;
+      const property = state.properties.find((p) => p.id === invoice.propertyId);
+      const unit = state.units.find((u) => u.id === invoice.unitId);
+      const tenant = state.tenants.find((t) => t.id === invoice.tenantId);
+
+      const propLabel = property?.shortName ?? invoice.propertyId;
+      const unitLabel = unit ? `Unit ${unit.code}` : invoice.unitId;
+      const tenantName = tenant?.fullName ?? 'Tenant';
+
+      const newTx: Transaction = {
+        id: nextId('tx-ver'),
+        invoiceId: invoice.id,
+        propertyId: invoice.propertyId,
+        unitId: invoice.unitId,
+        tenantId: invoice.tenantId,
+        paidAt: timestamp,
+        amount: appliedAmount,
+        method: submission.method,
+        referenceNo: submission.referenceNo,
+        note: cleanReviewNote ?? submission.note ?? `Verified by ${reviewer}`,
+      };
+
+      const confirmation: NotificationItem = {
+        id: nextId('not'),
+        propertyId: invoice.propertyId,
+        type: 'payment_confirmation',
+        title: `Payment verified · ${propLabel} ${unitLabel}`,
+        message: `Verified ${formatPHP(appliedAmount)} from ${tenantName} via ${submission.method} (${submission.referenceNo}) for ${invoice.billingMonth} rent.`,
+        recipientLabel: `${tenantName} (${unitLabel})`,
+        channel: 'In-App',
+        createdAt: timestamp,
+        read: false,
+      };
+
+      const log = createLog(
+        'Payment',
+        'Verified tenant payment',
+        `${formatPHP(appliedAmount)} from ${tenantName} (${propLabel} ${unitLabel}) via ${submission.method} · Ref ${submission.referenceNo}`,
+        invoice.propertyId,
+        timestamp,
+        reviewer
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        paymentSubmissions: state.paymentSubmissions.map((s) =>
+          s.id === submissionId
+            ? {
+                ...s,
+                status: 'verified',
+                reviewedBy: reviewer,
+                reviewedAt: timestamp,
+                reviewNote: cleanReviewNote,
+              }
+            : s
+        ),
+        invoices: state.invoices.map((inv) =>
+          inv.id === invoice.id
+            ? { ...inv, amountPaid: inv.amountPaid + appliedAmount }
+            : inv
+        ),
+        transactions: [newTx, ...state.transactions],
+        notifications: [confirmation, ...state.notifications],
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'REJECT_PAYMENT_SUBMISSION': {
+      const { submissionId, reviewedBy, reviewNote } = action.payload;
+      const submission = state.paymentSubmissions.find(
+        (s) => s.id === submissionId
+      );
+      const cleanReviewNote = reviewNote.trim();
+      if (
+        !submission ||
+        submission.status !== 'pending_verification' ||
+        !cleanReviewNote
+      ) {
+        return state;
+      }
+
+      const timestamp = nowIso();
+      const reviewer = reviewedBy.trim() || 'Owner';
+      const property = state.properties.find(
+        (p) => p.id === submission.propertyId
+      );
+      const unit = state.units.find((u) => u.id === submission.unitId);
+      const tenant = state.tenants.find((t) => t.id === submission.tenantId);
+
+      const propLabel = property?.shortName ?? submission.propertyId;
+      const unitLabel = unit ? `Unit ${unit.code}` : submission.unitId;
+      const tenantName = tenant?.fullName ?? 'Tenant';
+
+      const notice: NotificationItem = {
+        id: nextId('not'),
+        propertyId: submission.propertyId,
+        type: 'rent_reminder',
+        title: `Payment submission not verified · ${propLabel} ${unitLabel}`,
+        message: `Your ${submission.method} payment (${formatPHP(submission.amount)}, Ref ${submission.referenceNo}) could not be verified: ${cleanReviewNote}`,
+        recipientLabel: `${tenantName} (${unitLabel})`,
+        channel: 'In-App',
+        createdAt: timestamp,
+        read: false,
+      };
+
+      const log = createLog(
+        'Payment',
+        'Rejected tenant payment submission',
+        `${tenantName} (${propLabel} ${unitLabel}) · ${formatPHP(submission.amount)} (${submission.referenceNo}) — ${cleanReviewNote}`,
+        submission.propertyId,
+        timestamp,
+        reviewer
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        paymentSubmissions: state.paymentSubmissions.map((s) =>
+          s.id === submissionId
+            ? {
+                ...s,
+                status: 'rejected',
+                reviewedBy: reviewer,
+                reviewedAt: timestamp,
+                reviewNote: cleanReviewNote,
+              }
+            : s
+        ),
+        notifications: [notice, ...state.notifications],
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'ADMIN_ADD_CLIENT': {
+      const organizationName = action.payload.organizationName.trim();
+      const ownerName = action.payload.ownerName.trim();
+      const ownerEmail = action.payload.ownerEmail.trim();
+      const city = action.payload.city.trim() || 'Metro Manila';
+      const { planId } = action.payload;
+
+      if (!organizationName || !ownerName || !ownerEmail || !VALID_PLAN_IDS.has(planId)) {
+        return state;
+      }
+
+      const propertyCount = Math.max(1, Math.round(action.payload.propertyCount));
+      const unitCount = Math.max(1, Math.round(action.payload.unitCount));
+      const activeTenants = Math.max(0, Math.round(action.payload.activeTenants));
+      if (
+        !Number.isFinite(propertyCount) ||
+        !Number.isFinite(unitCount) ||
+        !Number.isFinite(activeTenants)
+      ) {
+        return state;
+      }
+
+      const status: ClientAccountStatus =
+        action.payload.status && VALID_CLIENT_STATUSES.has(action.payload.status)
+          ? action.payload.status
+          : planId === 'free'
+            ? 'trial'
+            : 'active';
+
+      const timestamp = nowIso();
+      const plan = getPlanById(planId);
+      const newClient: SaaSClient = {
+        id: nextId('client'),
+        organizationName,
+        ownerName,
+        ownerEmail,
+        city,
+        planId,
+        status,
+        propertyCount,
+        unitCount,
+        activeTenants,
+        joinedAt: state.referenceDate,
+        renewsAt: nextRenewalDate(state.referenceDate),
+      };
+
+      const log = createLog(
+        'Subscription',
+        'Onboarded SaaS client',
+        `${organizationName} (${plan.name} · ${city} · ${activeTenants} tenants)`,
+        'all',
+        timestamp,
+        'Super Admin'
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        saasClients: [...state.saasClients, newClient],
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'ADMIN_UPDATE_CLIENT_PLAN': {
+      const { clientId, planId } = action.payload;
+      if (!VALID_PLAN_IDS.has(planId)) return state;
+
+      const client = state.saasClients.find((c) => c.id === clientId);
+      if (!client) return state;
+
+      const currentPlanId = client.isPrimaryWorkspace
+        ? state.subscription.planId
+        : client.planId;
+      if (currentPlanId === planId) return state;
+
+      const plan = getPlanById(planId);
+      const timestamp = nowIso();
+      const renewedAt = nextRenewalDate(state.referenceDate);
+
+      const log = createLog(
+        'Subscription',
+        `Updated client plan to ${plan.name}`,
+        `${client.organizationName} · ${formatPHP(plan.monthlyPrice)}/mo`,
+        'all',
+        timestamp,
+        'Super Admin'
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        saasClients: state.saasClients.map((c) =>
+          c.id === clientId ? { ...c, planId, renewsAt: renewedAt } : c
+        ),
+        subscription: client.isPrimaryWorkspace
+          ? {
+              ...state.subscription,
+              planId,
+              renewsAt: renewedAt,
+            }
+          : state.subscription,
+        activityLogs: [log, ...state.activityLogs],
+      };
+    }
+
+    case 'ADMIN_UPDATE_CLIENT_STATUS': {
+      const { clientId, status } = action.payload;
+      if (!VALID_CLIENT_STATUSES.has(status)) return state;
+
+      const client = state.saasClients.find((c) => c.id === clientId);
+      if (!client || client.status === status) return state;
+
+      const timestamp = nowIso();
+      const log = createLog(
+        'Subscription',
+        `Updated client status to ${status.replace('_', ' ')}`,
+        `${client.organizationName} (${client.ownerName})`,
+        'all',
+        timestamp,
+        'Super Admin'
+      );
+
+      return {
+        ...state,
+        lastUpdatedAt: timestamp,
+        saasClients: state.saasClients.map((c) =>
+          c.id === clientId ? { ...c, status } : c
+        ),
+        subscription:
+          client.isPrimaryWorkspace &&
+          (status === 'active' || status === 'past_due')
+            ? { ...state.subscription, status }
+            : state.subscription,
         activityLogs: [log, ...state.activityLogs],
       };
     }
@@ -878,8 +1263,11 @@ export function parseStoredState(raw: string | null): DwellioState {
       !Array.isArray(parsed.notifications) ||
       !Array.isArray(parsed.staff) ||
       !Array.isArray(parsed.activityLogs) ||
+      !Array.isArray(parsed.paymentSubmissions) ||
+      !Array.isArray(parsed.saasClients) ||
       parsed.properties.length === 0 ||
-      parsed.units.length === 0
+      parsed.units.length === 0 ||
+      parsed.saasClients.length === 0
     ) {
       return createSeedState();
     }

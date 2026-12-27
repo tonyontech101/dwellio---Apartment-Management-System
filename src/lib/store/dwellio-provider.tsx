@@ -10,11 +10,21 @@ import React, {
   useState,
 } from 'react';
 import {
+  selectAdminMetrics,
+  type AdminPlatformMetrics,
+} from '@/lib/domain/admin-metrics';
+import {
   selectFinancialMetrics,
   type FinancialMetrics,
 } from '@/lib/domain/financial-metrics';
 import { selectDashboardMetrics, type DashboardMetrics } from '@/lib/domain/metrics';
 import { getPlanById } from '@/lib/domain/plans';
+import {
+  selectStaffMetrics,
+  selectTenantMetrics,
+  type StaffPortalMetrics,
+  type TenantPortalMetrics,
+} from '@/lib/domain/portal-metrics';
 import { dwellioReducer, parseStoredState } from '@/lib/domain/reducer';
 import { createSeedState } from '@/lib/domain/seed';
 import type {
@@ -24,6 +34,9 @@ import type {
   AddStaffPayload,
   AddTenantPayload,
   AddUnitPayload,
+  AdminAddClientPayload,
+  AdminUpdateClientPlanPayload,
+  AdminUpdateClientStatusPayload,
   ChangePlanPayload,
   DeleteExpensePayload,
   DwellioState,
@@ -31,9 +44,11 @@ import type {
   GenerateBillsPayload,
   PropertyScope,
   RecordPaymentPayload,
+  RejectPaymentSubmissionPayload,
   RevenuePeriod,
   SendNotificationPayload,
   SendOverdueAlertsPayload,
+  SubmitTenantPaymentPayload,
   SubscriptionPlan,
   ThemeMode,
   UpdateConcernPayload,
@@ -41,10 +56,13 @@ import type {
   UpdateStaffPayload,
   UpdateUnitPayload,
   UpdateUnitStatusPayload,
+  VerifyPaymentSubmissionPayload,
 } from '@/lib/domain/types';
 
-const STORAGE_KEY = 'dwellio.store.v2';
+const STORAGE_KEY = 'dwellio.store.v3';
 const THEME_KEY = 'dwellio.theme.v1';
+const DEFAULT_STAFF_ID = 'staff-01';
+const DEFAULT_TENANT_ID = 'ten-09'; // Marco Villanueva (Acacia Unit 204)
 
 export type ActiveSheet =
   | { type: 'record-payment'; invoiceId?: string }
@@ -62,15 +80,23 @@ export type ActiveSheet =
   | { type: 'staff-form'; staffId?: string }
   | null;
 
-interface DwellioContextValue {
+export interface DwellioContextValue {
   state: DwellioState;
   metrics: DashboardMetrics;
   financialMetrics: FinancialMetrics;
+  staffMetrics: StaffPortalMetrics | null;
+  tenantMetrics: TenantPortalMetrics | null;
+  adminMetrics: AdminPlatformMetrics;
   activePlan: SubscriptionPlan;
   activeTenantsCount: number;
   unreadNotificationsCount: number;
+  pendingVerificationsCount: number;
   scope: PropertyScope;
   setScope: (scope: PropertyScope) => void;
+  activeStaffId: string;
+  setActiveStaffId: (staffId: string) => void;
+  activeTenantId: string;
+  setActiveTenantId: (tenantId: string) => void;
   period: RevenuePeriod;
   setPeriod: (period: RevenuePeriod) => void;
   theme: ThemeMode;
@@ -98,6 +124,12 @@ interface DwellioContextValue {
   addStaff: (payload: AddStaffPayload) => void;
   updateStaff: (payload: UpdateStaffPayload) => void;
   changePlan: (payload: ChangePlanPayload) => void;
+  submitTenantPayment: (payload: SubmitTenantPaymentPayload) => void;
+  verifyPaymentSubmission: (payload: VerifyPaymentSubmissionPayload) => void;
+  rejectPaymentSubmission: (payload: RejectPaymentSubmissionPayload) => void;
+  adminAddClient: (payload: AdminAddClientPayload) => void;
+  adminUpdateClientPlan: (payload: AdminUpdateClientPlanPayload) => void;
+  adminUpdateClientStatus: (payload: AdminUpdateClientStatusPayload) => void;
   exportBackupJson: () => void;
   touchSync: () => void;
   resetDemoData: () => void;
@@ -109,6 +141,8 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(dwellioReducer, undefined, createSeedState);
   const [hydrated, setHydrated] = useState(false);
   const [scope, setScope] = useState<PropertyScope>('all');
+  const [activeStaffIdState, setActiveStaffIdState] = useState<string>(DEFAULT_STAFF_ID);
+  const [activeTenantIdState, setActiveTenantIdState] = useState<string>(DEFAULT_TENANT_ID);
   const [period, setPeriod] = useState<RevenuePeriod>('monthly');
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
@@ -170,6 +204,24 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme]);
 
+  const activeStaffId = useMemo(() => {
+    if (state.staff.some((s) => s.id === activeStaffIdState)) {
+      return activeStaffIdState;
+    }
+    return state.staff[0]?.id ?? DEFAULT_STAFF_ID;
+  }, [state.staff, activeStaffIdState]);
+
+  const activeTenantId = useMemo(() => {
+    if (state.tenants.some((t) => t.id === activeTenantIdState)) {
+      return activeTenantIdState;
+    }
+    return (
+      state.tenants.find((t) => t.status === 'active')?.id ??
+      state.tenants[0]?.id ??
+      DEFAULT_TENANT_ID
+    );
+  }, [state.tenants, activeTenantIdState]);
+
   const metrics = useMemo(
     () => selectDashboardMetrics(state, scope),
     [state, scope]
@@ -179,6 +231,18 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     () => selectFinancialMetrics(state, scope),
     [state, scope]
   );
+
+  const staffMetrics = useMemo(
+    () => selectStaffMetrics(state, activeStaffId),
+    [state, activeStaffId]
+  );
+
+  const tenantMetrics = useMemo(
+    () => selectTenantMetrics(state, activeTenantId),
+    [state, activeTenantId]
+  );
+
+  const adminMetrics = useMemo(() => selectAdminMetrics(state), [state]);
 
   const activePlan = useMemo(
     () => getPlanById(state.subscription.planId),
@@ -197,6 +261,24 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       ).length,
     [state.notifications, scope]
   );
+
+  const pendingVerificationsCount = useMemo(
+    () =>
+      state.paymentSubmissions.filter(
+        (s) =>
+          s.status === 'pending_verification' &&
+          (scope === 'all' || s.propertyId === scope)
+      ).length,
+    [state.paymentSubmissions, scope]
+  );
+
+  const setActiveStaffId = useCallback((staffId: string) => {
+    setActiveStaffIdState(staffId);
+  }, []);
+
+  const setActiveTenantId = useCallback((tenantId: string) => {
+    setActiveTenantIdState(tenantId);
+  }, []);
 
   const setTheme = useCallback((next: ThemeMode) => setThemeState(next), []);
   const openSheet = useCallback((sheet: ActiveSheet) => setActiveSheet(sheet), []);
@@ -282,11 +364,47 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'CHANGE_PLAN', payload });
   }, []);
 
+  const submitTenantPayment = useCallback((payload: SubmitTenantPaymentPayload) => {
+    dispatch({ type: 'SUBMIT_TENANT_PAYMENT', payload });
+  }, []);
+
+  const verifyPaymentSubmission = useCallback(
+    (payload: VerifyPaymentSubmissionPayload) => {
+      dispatch({ type: 'VERIFY_PAYMENT_SUBMISSION', payload });
+    },
+    []
+  );
+
+  const rejectPaymentSubmission = useCallback(
+    (payload: RejectPaymentSubmissionPayload) => {
+      dispatch({ type: 'REJECT_PAYMENT_SUBMISSION', payload });
+    },
+    []
+  );
+
+  const adminAddClient = useCallback((payload: AdminAddClientPayload) => {
+    dispatch({ type: 'ADMIN_ADD_CLIENT', payload });
+  }, []);
+
+  const adminUpdateClientPlan = useCallback(
+    (payload: AdminUpdateClientPlanPayload) => {
+      dispatch({ type: 'ADMIN_UPDATE_CLIENT_PLAN', payload });
+    },
+    []
+  );
+
+  const adminUpdateClientStatus = useCallback(
+    (payload: AdminUpdateClientStatusPayload) => {
+      dispatch({ type: 'ADMIN_UPDATE_CLIENT_STATUS', payload });
+    },
+    []
+  );
+
   const exportBackupJson = useCallback(() => {
     if (typeof window === 'undefined') return;
     const payload = {
       exportedAt: new Date().toISOString(),
-      schemaVersion: 2,
+      schemaVersion: 3,
       data: state,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -314,6 +432,8 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     }
     dispatch({ type: 'RESET_DEMO_DATA' });
     setScope('all');
+    setActiveStaffIdState(DEFAULT_STAFF_ID);
+    setActiveTenantIdState(DEFAULT_TENANT_ID);
     setActiveSheet(null);
   }, []);
 
@@ -322,11 +442,19 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       state,
       metrics,
       financialMetrics,
+      staffMetrics,
+      tenantMetrics,
+      adminMetrics,
       activePlan,
       activeTenantsCount,
       unreadNotificationsCount,
+      pendingVerificationsCount,
       scope,
       setScope,
+      activeStaffId,
+      setActiveStaffId,
+      activeTenantId,
+      setActiveTenantId,
       period,
       setPeriod,
       theme,
@@ -354,6 +482,12 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       addStaff,
       updateStaff,
       changePlan,
+      submitTenantPayment,
+      verifyPaymentSubmission,
+      rejectPaymentSubmission,
+      adminAddClient,
+      adminUpdateClientPlan,
+      adminUpdateClientStatus,
       exportBackupJson,
       touchSync,
       resetDemoData,
@@ -362,10 +496,18 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       state,
       metrics,
       financialMetrics,
+      staffMetrics,
+      tenantMetrics,
+      adminMetrics,
       activePlan,
       activeTenantsCount,
       unreadNotificationsCount,
+      pendingVerificationsCount,
       scope,
+      activeStaffId,
+      setActiveStaffId,
+      activeTenantId,
+      setActiveTenantId,
       period,
       theme,
       setTheme,
@@ -392,6 +534,12 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       addStaff,
       updateStaff,
       changePlan,
+      submitTenantPayment,
+      verifyPaymentSubmission,
+      rejectPaymentSubmission,
+      adminAddClient,
+      adminUpdateClientPlan,
+      adminUpdateClientStatus,
       exportBackupJson,
       touchSync,
       resetDemoData,

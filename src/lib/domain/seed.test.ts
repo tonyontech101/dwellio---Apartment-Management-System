@@ -70,11 +70,14 @@ describe('createSeedState', () => {
     expect(overdue.some((i) => i.amountPaid > 0)).toBe(true);
   });
 
-  it('seeds 7 tenant concerns across open, in_progress, and resolved states', () => {
+  it('seeds 8 tenant concerns across open (incl. 1 anonymous), in_progress, and resolved states', () => {
     const state = createSeedState();
-    expect(state.concerns).toHaveLength(7);
-    expect(state.concerns.filter((c) => c.status === 'open')).toHaveLength(3);
+    expect(state.concerns).toHaveLength(8);
+    expect(state.concerns.filter((c) => c.status === 'open')).toHaveLength(4);
+    expect(state.concerns.filter((c) => c.isAnonymous)).toHaveLength(1);
     expect(state.concerns.filter((c) => c.status === 'in_progress')).toHaveLength(2);
     expect(state.concerns.filter((c) => c.status === 'resolved')).toHaveLength(2);
+    expect(state.paymentSubmissions).toHaveLength(2);
+    expect(state.saasClients).toHaveLength(6);
   });
 });
