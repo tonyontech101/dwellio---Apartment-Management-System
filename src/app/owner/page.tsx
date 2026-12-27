@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { FinancialStrip } from '@/components/dashboard/financial-strip';
+import { ExpenseCategoryCard } from '@/components/finances/expense-category-card';
 import { RevenueChart } from '@/components/dashboard/revenue-chart';
-import { Building2, Home, Layers, Occupancy, Users } from '@/components/shell/nav-icons';
+import { Home, Layers, Occupancy, Users } from '@/components/shell/nav-icons';
 import { StatusBadge, type BadgeTone } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { formatPercent } from '@/lib/domain/format';
@@ -42,13 +43,12 @@ export default function OwnerDashboardPage() {
     {
       count: occupancy.maintenanceUnits,
       label: occupancy.maintenanceUnits === 1 ? 'Unit under maintenance' : 'Units under maintenance',
-      href: '/owner/properties',
+      href: '/owner/units',
       tone: 'blue',
     },
   ];
   const activeActions = actions.filter((action) => action.count > 0);
   const portfolio = [
-    { label: 'Properties', value: metrics.propertyCount, icon: Building2 },
     { label: 'Total units', value: occupancy.totalUnits, icon: Layers },
     { label: 'Occupied', value: occupancy.occupiedUnits, icon: Users },
     { label: 'Vacant', value: occupancy.vacantUnits, icon: Home },
@@ -58,7 +58,10 @@ export default function OwnerDashboardPage() {
   return (
     <div className="space-y-5">
       <FinancialStrip />
-      <RevenueChart />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.38fr)]">
+        <RevenueChart />
+        <ExpenseCategoryCard />
+      </div>
       <Card className="overflow-hidden">
         <CardHeader
           title="Action required"
@@ -71,32 +74,40 @@ export default function OwnerDashboardPage() {
         <ul className="divide-y divide-[var(--border-row)] border-t border-[var(--border-row)]">
           {activeActions.map(({ count, label, href, tone }) => (
             <li key={href}>
-              <Link href={href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-[var(--bg-surface-secondary)] focus-visible:outline-offset-[-2px]">
+              <Link
+                href={href}
+                className="flex items-center gap-3 px-5 py-3.5 hover:bg-[var(--bg-surface-secondary)] focus-visible:outline-offset-[-2px] transition-colors"
+              >
                 <StatusBadge label={String(count)} tone={tone} />
                 <span className="flex-1">{label}</span>
-                <ChevronRight aria-hidden="true" className="size-4 text-[var(--text-tertiary)]" />
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-[var(--text-tertiary)]"
+                />
               </Link>
             </li>
           ))}
           {!activeActions.length && (
-            <li className="px-5 py-4 text-[var(--text-secondary)]">Nothing needs your attention right now.</li>
+            <li className="px-5 py-4 text-[var(--text-secondary)]">
+              Nothing needs your attention right now.
+            </li>
           )}
         </ul>
       </Card>
-      <section aria-labelledby="portfolio-heading">
-        <h2 id="portfolio-heading" className="mb-3 text-[15px] font-semibold">Portfolio</h2>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <Card className="overflow-hidden">
+        <CardHeader title="Portfolio" />
+        <dl className="grid grid-cols-2 gap-px border-t border-[var(--border-row)] bg-[var(--border-row)] sm:grid-cols-4">
           {portfolio.map(({ label, value, icon: Icon }) => (
-            <div key={label} className="rounded-[14px] border border-[var(--border-separator)] bg-[var(--bg-surface)] p-4 last:col-span-2 sm:last:col-span-1">
+            <div key={label} className="bg-[var(--bg-surface)] p-4">
               <dt className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
                 <Icon className="size-4 shrink-0 text-[var(--tint-blue-text)]" />
                 {label}
               </dt>
-              <dd className="num mt-2 text-[26px] font-semibold tracking-tight">{value}</dd>
+              <dd className="num mt-1 text-[22px] font-semibold tracking-tight">{value}</dd>
             </div>
           ))}
         </dl>
-      </section>
+      </Card>
     </div>
   );
 }

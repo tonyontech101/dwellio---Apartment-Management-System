@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
 export default function LegacyPropertiesRedirect() {
-  redirect('/owner/properties');
+  redirect('/owner/units');
 }

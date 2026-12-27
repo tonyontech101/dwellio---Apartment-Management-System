@@ -7,7 +7,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
-import { BadgeCheck, Bell, Building2, ClipboardList, CreditCard, Layers, LayoutGrid, MessageSquareWarning, UserCog, Users, Wallet } from './nav-icons';
+import { BadgeCheck, Bell, ClipboardList, CreditCard, Home, Layers, LayoutGrid, MessageSquareWarning, UserCog, Users } from './nav-icons';
 import { formatTimeStamp } from '@/lib/domain/format';
 import type { RevenuePeriod } from '@/lib/domain/types';
 import { useDwellio } from '@/lib/store/dwellio-provider';
@@ -16,10 +16,10 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 
 const ROUTE_META: Record<string, { title: string }> = {
   '/owner': { title: 'Dashboard' },
-  '/owner/properties': { title: 'Properties & Units' },
+  '/owner/units': { title: 'Units' },
+  '/owner/properties': { title: 'Units' },
   '/owner/tenants': { title: 'Tenants' },
   '/owner/payments': { title: 'Payments & Ledger' },
-  '/owner/finances': { title: 'Finance Overview' },
   '/owner/invoices': { title: 'Invoices' },
   '/owner/expenses': { title: 'Expenses' },
   '/owner/deposits': { title: 'Deposits' },
@@ -64,7 +64,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
       label: 'Portfolio',
       items: [
         { href: '/owner', label: 'Overview', icon: LayoutGrid },
-        { href: '/owner/properties', label: 'Properties', icon: Building2 },
+        { href: '/owner/units', label: 'Units', icon: Home },
         { href: '/owner/tenants', label: 'Tenants', icon: Users },
       ],
     },
@@ -79,7 +79,6 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           badgeTone: 'red',
           badgeTitle: paymentsBadgeParts.join(' · ') || undefined,
         },
-        { href: '/owner/finances', label: 'Finances', icon: Wallet },
         { href: '/owner/invoices', label: 'Invoices', icon: ClipboardList },
         { href: '/owner/expenses', label: 'Expenses', icon: Layers },
         { href: '/owner/deposits', label: 'Deposits', icon: BadgeCheck },
@@ -122,6 +121,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
 
   const primaryAction = (() => {
     switch (pathname) {
+      case '/owner/units':
       case '/owner/properties':
         return {
           label: 'Add Property',
@@ -134,7 +134,6 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           icon: Plus,
           onClick: () => openSheet({ type: 'add-tenant' }),
         };
-      case '/owner/finances':
       case '/owner/invoices':
       case '/owner/expenses':
       case '/owner/deposits':
@@ -173,7 +172,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
   })();
 
   const PrimaryActionIcon = primaryAction?.icon;
-  const showPeriodControl = ['/owner', '/owner/finances', '/owner/expenses'].includes(pathname);
+  const showPeriodControl = ['/owner', '/owner/expenses'].includes(pathname);
 
   const sidebarExtra = (
     <select
