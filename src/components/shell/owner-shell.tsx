@@ -24,6 +24,8 @@ const ROUTE_META: Record<string, { title: string }> = {
   '/owner/invoices': { title: 'Invoices' },
   '/owner/expenses': { title: 'Expenses' },
   '/owner/deposits': { title: 'Deposits' },
+  '/owner/statements': { title: 'Monthly Statement' },
+  '/owner/reconciliation': { title: 'Payment Reconciliation' },
   '/owner/concerns': { title: 'Tenant Concerns' },
   '/owner/notifications': { title: 'Notifications' },
   '/owner/staff': { title: 'Staff & Permissions' },
@@ -82,6 +84,8 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
         },
         { href: '/owner/expenses', label: 'Expenses', icon: Layers },
         { href: '/owner/deposits', label: 'Deposits', icon: BadgeCheck },
+        { href: '/owner/statements', label: 'Monthly Statement', icon: ClipboardList },
+        { href: '/owner/reconciliation', label: 'Reconciliation', icon: BadgeCheck },
       ],
     },
     {
@@ -139,6 +143,8 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
       case '/owner/invoices':
       case '/owner/expenses':
       case '/owner/deposits':
+      case '/owner/statements':
+      case '/owner/reconciliation':
         return null;
       case '/owner/concerns':
         return {

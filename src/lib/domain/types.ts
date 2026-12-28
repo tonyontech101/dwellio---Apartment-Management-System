@@ -206,6 +206,8 @@ export interface Expense {
   note?: string;
   paymentStatus?: 'paid' | 'unpaid';
   receiptReference?: string;
+  dueDate?: string;
+  paidOn?: string;
 }
 
 export interface NotificationItem {
@@ -453,6 +455,7 @@ export interface AddExpensePayload {
   note?: string;
   paymentStatus?: 'paid' | 'unpaid';
   receiptReference?: string;
+  dueDate?: string;
 }
 
 export interface DeleteExpensePayload {

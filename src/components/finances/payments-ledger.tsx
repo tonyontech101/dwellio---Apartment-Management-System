@@ -78,6 +78,8 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
     const params = new URLSearchParams(window.location.search);
     const requested = params.get('tab');
     const status = params.get('status');
+    const invoice = params.get('invoice');
+    if (invoice) setInvoiceQuery(invoice);
     if (status === 'overdue') setStatusFilter('overdue');
     if (status === 'pending_verification') setVerificationFilter('pending_verification');
     if (requested === 'verifications' || requested === 'transactions' || requested === 'invoices') {
@@ -144,6 +146,7 @@ export function PaymentsLedger({ invoicesOnly = false }: { invoicesOnly?: boolea
         i.unit.code.toLowerCase().includes(q) ||
         i.property.name.toLowerCase().includes(q) ||
         i.property.shortName.toLowerCase().includes(q) ||
+        i.invoice.id.toLowerCase() === q ||
         invNum.includes(q)
       );
     });

@@ -874,6 +874,8 @@ export function dwellioReducer(
         note: action.payload.note?.trim() || undefined,
         paymentStatus: action.payload.paymentStatus === 'unpaid' ? 'unpaid' : 'paid',
         receiptReference: action.payload.receiptReference?.trim() || undefined,
+        dueDate: action.payload.dueDate || undefined,
+        paidOn: action.payload.paymentStatus === 'unpaid' ? undefined : date.trim(),
       };
 
       const log = createLog(
@@ -899,7 +901,9 @@ export function dwellioReducer(
         ...state,
         lastUpdatedAt: nowIso(),
         expenses: state.expenses.map((item) =>
-          item.id === expense.id ? { ...item, paymentStatus: 'paid' } : item
+          item.id === expense.id
+            ? { ...item, paymentStatus: 'paid', paidOn: state.referenceDate >= item.date ? state.referenceDate : item.date }
+            : item
         ),
       };
     }

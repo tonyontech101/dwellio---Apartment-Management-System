@@ -40,6 +40,7 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
   const [vendor, setVendor] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<'paid' | 'unpaid'>('paid');
   const [receiptReference, setReceiptReference] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -54,6 +55,7 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
     setNote('');
     setPaymentStatus('paid');
     setReceiptReference('');
+    setDueDate('');
     setErrors({});
   }, [open, scope, state.referenceDate]);
 
@@ -98,6 +100,7 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
       note: note.trim() || undefined,
       paymentStatus,
       receiptReference,
+      dueDate: paymentStatus === 'unpaid' ? dueDate : undefined,
     });
     onClose();
   };
@@ -312,6 +315,13 @@ export function ExpenseSheet({ open, onClose }: ExpenseSheetProps) {
               value={receiptReference} onChange={(event) => setReceiptReference(event.target.value)} />
           </label>
         </div>
+        {paymentStatus === 'unpaid' && (
+          <label className="block space-y-1">
+            Payment due date (optional)
+            <input className="block w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-2"
+              type="date" min={date || undefined} value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+          </label>
+        )}
         <div>
           <label
             htmlFor="expense-note"
