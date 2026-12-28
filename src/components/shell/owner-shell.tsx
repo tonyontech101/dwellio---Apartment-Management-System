@@ -19,6 +19,7 @@ const ROUTE_META: Record<string, { title: string }> = {
   '/owner/units': { title: 'Units' },
   '/owner/properties': { title: 'Units' },
   '/owner/tenants': { title: 'Tenants' },
+  '/owner/leases': { title: 'Leases' },
   '/owner/payments': { title: 'Payments & Ledger' },
   '/owner/invoices': { title: 'Invoices' },
   '/owner/expenses': { title: 'Expenses' },
@@ -26,6 +27,7 @@ const ROUTE_META: Record<string, { title: string }> = {
   '/owner/concerns': { title: 'Tenant Concerns' },
   '/owner/notifications': { title: 'Notifications' },
   '/owner/staff': { title: 'Staff & Permissions' },
+  '/owner/settings': { title: 'Settings' },
   '/owner/account': { title: 'Subscription & Logs' },
 };
 
@@ -36,8 +38,6 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
     metrics,
     unreadNotificationsCount,
     pendingVerificationsCount,
-    scope,
-    setScope,
     period,
     setPeriod,
     openSheet,
@@ -66,6 +66,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
         { href: '/owner', label: 'Overview', icon: LayoutGrid },
         { href: '/owner/units', label: 'Units', icon: Home },
         { href: '/owner/tenants', label: 'Tenants', icon: Users },
+        { href: '/owner/leases', label: 'Leases', icon: ClipboardList },
       ],
     },
     {
@@ -79,7 +80,6 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           badgeTone: 'red',
           badgeTitle: paymentsBadgeParts.join(' · ') || undefined,
         },
-        { href: '/owner/invoices', label: 'Invoices', icon: ClipboardList },
         { href: '/owner/expenses', label: 'Expenses', icon: Layers },
         { href: '/owner/deposits', label: 'Deposits', icon: BadgeCheck },
       ],
@@ -134,6 +134,8 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
           icon: Plus,
           onClick: () => openSheet({ type: 'add-tenant' }),
         };
+      case '/owner/settings':
+      case '/owner/leases':
       case '/owner/invoices':
       case '/owner/expenses':
       case '/owner/deposits':
@@ -173,20 +175,6 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
 
   const PrimaryActionIcon = primaryAction?.icon;
   const showPeriodControl = ['/owner', '/owner/expenses'].includes(pathname);
-
-  const sidebarExtra = (
-    <select
-      aria-label="Portfolio scope"
-      value={scope}
-      onChange={(event) => setScope(event.target.value)}
-      className="w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-2 text-[13px]"
-    >
-      <option value="all">All properties</option>
-      {state.properties.map((property) => (
-        <option key={property.id} value={property.id}>{property.name}</option>
-      ))}
-    </select>
-  );
 
   const toolbarRight = (
     <>
@@ -228,7 +216,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
       authorityLabel="Owner Portal"
       brandHref="/owner"
       navGroups={navGroups}
-      sidebarExtra={sidebarExtra}
+      settingsHref="/owner/settings"
       pageTitle={pageTitle}
       pageSubtitle={scopeLabel}
       toolbarRight={toolbarRight}

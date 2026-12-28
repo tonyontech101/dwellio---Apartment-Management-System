@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   MessageSquarePlus,
 } from 'lucide-react';
-import { Bell, CreditCard, Home, MessageSquareWarning } from './nav-icons';
+import { Bell, ClipboardList, CreditCard, Home, MessageSquareWarning } from './nav-icons';
 import { formatPHP } from '@/lib/domain/format';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 import { PortalFrame, type PortalNavGroup } from '@/components/shell/portal-frame';
@@ -14,6 +14,7 @@ import { PortalFrame, type PortalNavGroup } from '@/components/shell/portal-fram
 const ROUTE_META: Record<string, { title: string }> = {
   '/tenant': { title: 'My Home' },
   '/tenant/payments': { title: 'My Payments' },
+  '/tenant/lease': { title: 'My Lease' },
   '/tenant/concerns': { title: 'My Concerns' },
   '/tenant/notices': { title: 'Notices & Reminders' },
 };
@@ -49,6 +50,7 @@ export function TenantShell({ children }: { children: React.ReactNode }) {
           badgeTone: 'red',
           badgeTitle: `${overdueCount} overdue`,
         },
+        { href: '/tenant/lease', label: 'My Lease', icon: ClipboardList },
         {
           href: '/tenant/concerns',
           label: 'My Concerns',

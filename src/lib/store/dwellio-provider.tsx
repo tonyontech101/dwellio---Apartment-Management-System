@@ -24,6 +24,7 @@ import {
   type FinancialMetrics,
 } from '@/lib/domain/financial-metrics';
 import { selectDashboardMetrics, type DashboardMetrics } from '@/lib/domain/metrics';
+import { getLeaseRecipients } from '@/lib/domain/lease-documents';
 import { getPlanById } from '@/lib/domain/plans';
 import {
   selectStaffMetrics,
@@ -49,6 +50,7 @@ import type {
   CreateCustomInvoicePayload,
   DeleteExpensePayload,
   DwellioState,
+  LeaseDocument,
   EndLeasePayload,
   GenerateBillsPayload,
   PropertyScope,
@@ -158,6 +160,7 @@ export interface DwellioContextValue {
   adminAddClient: (payload: AdminAddClientPayload) => void;
   adminUpdateClientPlan: (payload: AdminUpdateClientPlanPayload) => void;
   adminUpdateClientStatus: (payload: AdminUpdateClientStatusPayload) => void;
+  saveLeaseDocument: (document: LeaseDocument<string | null>) => string | null;
   exportBackupJson: () => void;
   touchSync: () => void;
   resetDemoData: () => void;
@@ -476,6 +479,26 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const saveLeaseDocument = useCallback((document: LeaseDocument<string | null>) => {
+    if (session?.role !== 'owner') return 'Only owners can manage lease documents.';
+    if (document.published) {
+      const eligible = new Set(getLeaseRecipients(state, document.tenantId).map((recipient) => recipient.id));
+      if (!document.recipientIds?.length || document.recipientIds.some((id) => !eligible.has(id))) {
+        return 'Select at least one eligible lease recipient.';
+      }
+    }
+    const action = { type: 'SAVE_LEASE_DOCUMENT', payload: document } as const;
+    const next = dwellioReducer(state, action);
+    if (next === state) return 'This lease record is no longer available.';
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      return 'The browser could not save this document. Try a smaller PDF or check your browser storage settings.';
+    }
+    dispatch(action);
+    return null;
+  }, [session, state]);
+
   const exportBackupJson = useCallback(() => {
     if (typeof window === 'undefined') return;
     const payload = {
@@ -606,6 +629,7 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       adminAddClient,
       adminUpdateClientPlan,
       adminUpdateClientStatus,
+      saveLeaseDocument,
       exportBackupJson,
       touchSync,
       resetDemoData,
@@ -668,6 +692,7 @@ export function DwellioProvider({ children }: { children: React.ReactNode }) {
       adminAddClient,
       adminUpdateClientPlan,
       adminUpdateClientStatus,
+      saveLeaseDocument,
       exportBackupJson,
       touchSync,
       resetDemoData,

@@ -278,6 +278,34 @@ export interface DepositEntry {
   note: string;
 }
 
+export interface LeaseContract {
+  agreementDate?: string;
+  lessorName: string;
+  lessorAddress: string;
+  lesseeName: string;
+  lesseeAddress: string;
+  premises: string;
+  start: string;
+  end: string;
+  monthlyRent: number | null;
+  dueDay: number | null;
+  deposit: number | null;
+  advance: number | null;
+  utilities: string;
+  paymentInstructions?: string;
+  additionalTerms: string;
+}
+
+export type LeaseDocument<TenantId extends string | null = string> = {
+  tenantId: TenantId;
+  updatedAt: string;
+  published: boolean;
+  recipientIds?: string[];
+} & (
+  | { kind: 'pdf'; fileName: string; dataUrl: string }
+  | { kind: 'contract'; terms: LeaseContract }
+);
+
 export interface DwellioState {
   referenceDate: string; // YYYY-MM-DD
   lastUpdatedAt: string; // ISO string
@@ -289,6 +317,8 @@ export interface DwellioState {
   concerns: TenantConcern[];
   expenses: Expense[];
   depositEntries: DepositEntry[];
+  leaseDocuments: LeaseDocument[];
+  generalLeaseDocument: LeaseDocument<null> | null;
   notifications: NotificationItem[];
   staff: StaffMember[];
   subscription: SubscriptionState;
@@ -525,6 +555,7 @@ export type DwellioAction =
   | { type: 'CREATE_CUSTOM_INVOICE'; payload: CreateCustomInvoicePayload }
   | { type: 'SEND_INVOICE_REMINDER'; payload: SendInvoiceReminderPayload }
   | { type: 'RECORD_DEPOSIT'; payload: Omit<DepositEntry, 'id'> }
+  | { type: 'SAVE_LEASE_DOCUMENT'; payload: LeaseDocument<string | null> }
   | { type: 'ADD_EXPENSE'; payload: AddExpensePayload }
   | { type: 'MARK_EXPENSE_PAID'; payload: { expenseId: string } }
   | { type: 'DELETE_EXPENSE'; payload: DeleteExpensePayload }

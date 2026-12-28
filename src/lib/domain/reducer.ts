@@ -2,6 +2,7 @@ import { validateDeposit } from './deposits';
 import { previewMonthlyBills } from './financial-metrics';
 import { formatPHP } from './format';
 import { getInvoiceLineItems, getInvoiceNumber, sumLineItems } from './invoices';
+import { getLeaseRecipients } from './lease-documents';
 import { deriveInvoiceStatus } from './metrics';
 import { getPlanById, SUBSCRIPTION_PLANS } from './plans';
 import { createSeedState } from './seed';
@@ -807,6 +808,30 @@ export function dwellioReducer(
       };
     }
 
+    case 'SAVE_LEASE_DOCUMENT': {
+      const document = action.payload;
+      const { tenantId } = document;
+      if (tenantId === null) {
+        const eligible = new Set(getLeaseRecipients(state, null).map((recipient) => recipient.id));
+        const recipientIds = [...new Set(document.recipientIds)].filter((id) => eligible.has(id));
+        if (document.published && recipientIds.length === 0) return state;
+        return {
+          ...state,
+          generalLeaseDocument: { ...document, tenantId: null, recipientIds: document.published ? recipientIds : [] },
+          lastUpdatedAt: document.updatedAt,
+        };
+      }
+      if (!state.tenants.some((tenant) => tenant.id === tenantId)) return state;
+      return {
+        ...state,
+        leaseDocuments: [
+          { ...document, tenantId },
+          ...state.leaseDocuments.filter((item) => item.tenantId !== tenantId),
+        ],
+        lastUpdatedAt: document.updatedAt,
+      };
+    }
+
     case 'RECORD_DEPOSIT': {
       if (validateDeposit(state, action.payload)) return state;
       return {
@@ -1564,7 +1589,12 @@ export function parseStoredState(raw: string | null): DwellioState {
       return createSeedState();
     }
 
-    return { ...parsed, depositEntries: Array.isArray(parsed.depositEntries) ? parsed.depositEntries : [] } as DwellioState;
+    return {
+      ...parsed,
+      depositEntries: Array.isArray(parsed.depositEntries) ? parsed.depositEntries : [],
+      leaseDocuments: Array.isArray(parsed.leaseDocuments) ? parsed.leaseDocuments : [],
+      generalLeaseDocument: parsed.generalLeaseDocument?.tenantId === null ? parsed.generalLeaseDocument : null,
+    } as DwellioState;
   } catch {
     return createSeedState();
   }

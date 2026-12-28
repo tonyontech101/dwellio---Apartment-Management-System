@@ -19,6 +19,7 @@ import {
 const ROUTE_TITLES: Record<string, string> = {
   '/staff-portal': 'Operations Overview',
   '/staff-portal/payments': 'Payment Verification',
+  '/staff-portal/leases': 'Leases',
   '/staff-portal/maintenance': 'Maintenance & Concerns',
   '/staff-portal/notices': 'Building Notices',
 };
@@ -73,6 +74,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
           badgeTitle: `${staffMetrics?.openConcernsCount ?? 0} open concerns`,
           disabled: !permissions?.resolveConcerns,
         },
+        { href: '/staff-portal/leases', label: 'Leases', icon: ClipboardList },
         {
           href: '/staff-portal/notices',
           label: 'Building Notices',

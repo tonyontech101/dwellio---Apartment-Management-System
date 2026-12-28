@@ -7,13 +7,11 @@ import {
   Lock,
   LogOut,
   Menu,
-  Monitor,
-  Moon,
   RotateCcw,
-  Sun,
   X,
 } from 'lucide-react';
-import type { ThemeMode } from '@/lib/domain/types';
+import { ThemePicker } from '@/components/ui/theme-picker';
+import { UserCog } from './nav-icons';
 import { useDwellio } from '@/lib/store/dwellio-provider';
 
 export type PortalBadgeTone = 'red' | 'orange' | 'blue' | 'neutral';
@@ -38,6 +36,7 @@ export interface PortalFrameProps {
   brandHref: string;
   navGroups: PortalNavGroup[];
   sidebarExtra?: React.ReactNode;
+  settingsHref?: string;
   pageTitle: string;
   pageSubtitle: string;
   toolbarRight?: React.ReactNode;
@@ -77,21 +76,12 @@ const BADGE_CLASS_MAP: Record<PortalBadgeTone, string> = {
   neutral: 'bg-[var(--bg-surface-secondary)] text-[var(--text-secondary)]',
 };
 
-const THEME_OPTIONS: Array<{
-  value: ThemeMode;
-  label: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-}> = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'Auto', icon: Monitor },
-];
-
 export function PortalFrame({
   authorityLabel,
   brandHref,
   navGroups,
   sidebarExtra,
+  settingsHref,
   pageTitle,
   pageSubtitle,
   toolbarRight,
@@ -99,7 +89,7 @@ export function PortalFrame({
 }: PortalFrameProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, signOut, theme, setTheme, resetDemoData } = useDwellio();
+  const { session, signOut, resetDemoData } = useDwellio();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const handleSignOut = () => {
@@ -247,32 +237,16 @@ export function PortalFrame({
           </div>
         )}
 
-        <div
-          role="group"
-          aria-label="Appearance"
-          className="grid grid-cols-3 gap-1 rounded-[8px] bg-[var(--bg-surface-secondary)] p-[2px] border border-[var(--border-separator)]"
-        >
-          {THEME_OPTIONS.map((opt) => {
-            const Icon = opt.icon;
-            const active = theme === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setTheme(opt.value)}
-                aria-pressed={active}
-                className={`flex h-7 items-center justify-center gap-1 rounded-[6px] text-[13px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-separator)]'
-                    : 'border border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" strokeWidth={1.6} />
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {settingsHref ? (
+          <Link
+            href={settingsHref}
+            aria-current={pathname === settingsHref ? 'page' : undefined}
+            className="flex h-8 items-center justify-center gap-2 rounded-[8px] border border-[var(--border-control)] px-3 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-secondary)] aria-[current=page]:bg-[var(--bg-active-nav)] aria-[current=page]:text-[var(--text-primary)]"
+          >
+            <UserCog className="size-4" />
+            Settings
+          </Link>
+        ) : <ThemePicker />}
 
         <button
           type="button"

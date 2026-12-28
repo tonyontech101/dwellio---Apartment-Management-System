@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { Suspense, useMemo } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Pencil, Plus } from 'lucide-react';
 import { formatPercent, formatPHP } from '@/lib/domain/format';
 import type { UnitStatus } from '@/lib/domain/types';
@@ -18,7 +20,25 @@ const UNIT_STYLE: Record<UnitStatus, string> = {
 };
 
 export default function OwnerUnitsPage() {
+  return (
+    <Suspense fallback={<p role="status">Loading units…</p>}>
+      <OwnerUnits />
+    </Suspense>
+  );
+}
+
+function OwnerUnits() {
   const { state, metrics, openSheet } = useDwellio();
+  const requestedStatus = useSearchParams().get('status');
+  const status = requestedStatus === 'occupied' || requestedStatus === 'vacant' || requestedStatus === 'maintenance'
+    ? requestedStatus
+    : null;
+  const groups = status
+    ? metrics.occupancy.byProperty.map((group) => ({
+        ...group,
+        units: group.units.filter((unit) => unit.status === status),
+      })).filter((group) => group.units.length > 0)
+    : metrics.occupancy.byProperty;
 
   const tenantByUnit = useMemo(
     () =>
@@ -73,7 +93,17 @@ export default function OwnerUnitsPage() {
         </div>
       </Card>
 
-      {metrics.occupancy.byProperty.length === 0 ? (
+      {status && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h2 className="font-semibold">
+            {status === 'maintenance' ? 'Units under maintenance' : status === 'occupied' ? 'Occupied units' : 'Vacant units'}
+          </h2>
+          <Link href="/owner/units" className="text-[var(--tint-blue-text)] hover:underline">Show all units</Link>
+        </div>
+      )}
+      {status && groups.length === 0 ? (
+        <Card className="p-5"><EmptyState message="No matching units in the selected properties." /></Card>
+      ) : groups.length === 0 ? (
         <Card className="p-5">
           <EmptyState
             message="No units in your portfolio yet."
@@ -90,7 +120,7 @@ export default function OwnerUnitsPage() {
           />
         </Card>
       ) : (
-        metrics.occupancy.byProperty.map((group) => (
+        groups.map((group) => (
           <Card key={group.property.id}>
             <CardHeader
               title={group.property.name}

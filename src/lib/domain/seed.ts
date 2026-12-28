@@ -1092,6 +1092,8 @@ export function createSeedState(): DwellioState {
     concerns,
     expenses,
     depositEntries: [],
+    leaseDocuments: [],
+    generalLeaseDocument: null,
     notifications,
     staff,
     subscription,

@@ -15,6 +15,7 @@ export function FinancialStrip() {
     ? financialMetrics.monthlyNetProfit
     : financialMetrics.annualNetProfit;
   const expected = isMonthly ? metrics.monthlyExpectedIncome : metrics.annualExpectedIncome;
+  const outstanding = Math.max(0, expected - primaryRevenue);
   const rate = isMonthly ? metrics.monthlyCollectionRate : metrics.annualCollectionRate;
 
   return (
@@ -26,10 +27,13 @@ export function FinancialStrip() {
         <div className="num mt-1 text-[clamp(32px,4vw,42px)] font-semibold leading-tight tracking-[-0.045em]">
           {formatPHP(primaryRevenue)}
         </div>
+        <p className="num mt-2 text-[13px] text-white/90">
+          of {formatPHP(expected)} billed
+        </p>
       </div>
       <dl className="grid grid-cols-3 gap-2 sm:gap-3 max-[370px]:grid-cols-1">
         {[
-          ['Expected', formatPHP(expected)],
+          ['Outstanding', formatPHP(outstanding)],
           ['Collection rate', formatPercent(rate)],
           ['Net profit', formatPHP(netProfit)],
         ].map(([label, value]) => (
